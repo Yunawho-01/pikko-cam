@@ -1045,7 +1045,7 @@ const magSticker: Frame['sticker'] = (g, kind, seed) => {
   else { g.fillStyle = '#ffe14d'; g.fillRect(-9, -9, 18, 18); }
 };
 type Feature = 'eyeL' | 'eyeR' | 'nose' | 'mouth' | 'browL' | 'browR' | 'eyes';
-const FEATURES: Feature[] = ['eyeL', 'eyeR', 'nose', 'mouth', 'browL', 'browR', 'eyes'];
+const FEATURES: Feature[] = ['eyeL', 'eyeR', 'nose', 'mouth', 'eyes'];
 /** the two squares picked at random each time the filter is chosen */
 let picks: { f: Feature; k: number; dx: number; dy: number }[] = [];
 function pickFeatures() {
@@ -1063,7 +1063,7 @@ function featureRect(p: Person, f: Feature, k: number, dx: number, dy: number): 
   const c = f === 'eyes' ? lerp(p.eyeL, p.eyeR, 0.5)
     : f === 'browL' ? onFace(p, -0.38, -0.42) : f === 'browR' ? onFace(p, 0.38, -0.42)
     : p[f];
-  const w = p.r * k * (f === 'eyes' ? 1.9 : f === 'mouth' ? 1.0 : 0.75);
+  const w = p.r * k * 1.25 * (f === 'eyes' ? 1.5 : f === 'mouth' ? 1.0 : 0.75);
   const h = f === 'eyes' ? w * 0.42 : w * (f === 'mouth' ? 0.62 : 0.7);
   return { x: c.x - w / 2 + dx * p.r, y: c.y - h / 2 + dy * p.r, w, h };
 }
@@ -1108,7 +1108,8 @@ const MAGAZINE: FrameSet = {
 /** the letters shown on the nails; set from the app's text button */
 export const nailText = { value: '' };
 const NAIL_FONT = "900 {s}px 'Arial Black', 'Black Han Sans', system-ui, sans-serif";
-function nailLetters(g: Ctx, p: Person, paint: string | null, ink: string, outline: string | null) {
+const ROUND_FONT = "800 {s}px ui-rounded, 'SF Pro Rounded', 'Arial Rounded MT Bold', 'Varela Round', 'Jua', system-ui, sans-serif";
+function nailLetters(g: Ctx, p: Person, paint: string | null, ink: string, outline: string | null, font = NAIL_FONT) {
   const nails = [...(p.nails ?? [])].sort((a, b) => a.x - b.x);
   const chars = [...nailText.value.replace(/\s+/g, '')];
   nails.forEach((n, i) => {
@@ -1116,7 +1117,7 @@ function nailLetters(g: Ctx, p: Person, paint: string | null, ink: string, outli
     if (paint) { g.fillStyle = paint; g.globalAlpha = 0.92; g.beginPath(); g.ellipse(0, 0, n.s * 0.42, n.s * 0.52, 0, 0, TAU); g.fill(); g.globalAlpha = 1; }
     const ch = chars.length ? chars[i % chars.length] : '';
     if (ch) {
-      g.font = NAIL_FONT.replace('{s}', String(Math.round(n.s * 0.62)));
+      g.font = font.replace('{s}', String(Math.round(n.s * 0.62)));
       g.textAlign = 'center'; g.textBaseline = 'middle';
       if (outline) { g.lineWidth = n.s * 0.12; g.strokeStyle = outline; g.lineJoin = 'round'; g.strokeText(ch, 0, n.s * 0.03); }
       g.fillStyle = ink; g.fillText(ch, 0, n.s * 0.03);
@@ -1130,10 +1131,10 @@ const nailStars = (g: Ctx, W: number, H: number, col: string) => {
   const u = unit(W, H);
   for (const [x, y, s, r] of [[0.1, 0.42, 18, -0.2], [0.86, 0.28, 24, 0.2], [0.82, 0.6, 14, 0.1], [0.2, 0.15, 12, 0.3]]) { g.save(); g.translate(W * x, H * y); g.rotate(r); starSticker(g, 0, col, s * u); g.restore(); }
 };
-const nailLook = (mode: number, paint: string | null, ink: string, outline: string | null, star: string): Frame => ({
+const nailLook = (mode: number, paint: string | null, ink: string, outline: string | null, star: string, font = NAIL_FONT): Frame => ({
   body: false, face: false, hands: true, mode, wantsText: true,
   back: () => {},
-  front(g, W, H, _t, p) { nailStars(g, W, H, star); nailLetters(g, p, paint, ink, outline); },
+  front(g, W, H, _t, p) { nailStars(g, W, H, star); nailLetters(g, p, paint, ink, outline, font); },
   sticker: (g, kind, seed) => (kind === 'heart' ? heartSticker(g, star, 24) : starSticker(g, seed, star, 15)),
 });
 const NAILS: FrameSet = {
@@ -1143,6 +1144,7 @@ const NAILS: FrameSet = {
     nailLook(5, null, '#ff8fc4', '#ffffff', '#ff8fc4'), // B: pink letters with a white edge, no paint
     nailLook(5, '#ffe14d', '#111111', null, '#ffe14d'), // C: yellow nails, black letters
     nailLook(3, COBALT, '#ffffff', null, '#ffffff'), // D: halftone, cobalt nails, white letters
+    nailLook(5, null, COBALT, null, COBALT, ROUND_FONT), // E: round letters straight on the nail, no paint, no edge
   ],
 };
 

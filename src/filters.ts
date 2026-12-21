@@ -67,7 +67,10 @@ const GRADES: Record<string, Grade> = {
 };
 
 /** which look of each frame set the app ships (set id -> look index); filled in from the user's picks */
-const CHOSEN: Record<string, number> = {};
+const CHOSEN: Record<string, number[]> = {
+  game: [0], music: [1], starPunch: [1], desktop: [3], phone: [0, 2, 3], poster: [0, 1],
+  magazine: [0, 2], nails: [0, 1, 2, 3, 4], trend: [3], jelly: [3], sns: [1, 3],
+};
 
 function frameFilter(id: string, name: string, accent: number, f: Frame): FilterDef {
   const mode = f.mode ?? MODE.grade;
@@ -79,7 +82,8 @@ function frameFilters(): FilterDef[] {
   return FRAME_SETS.flatMap((s) =>
     all
       ? s.looks.map((f, i) => frameFilter(`${s.id}-${i}`, `${s.name} ${String.fromCharCode(65 + i)}`, s.accent, f))
-      : [frameFilter(s.id, s.name, s.accent, s.looks[CHOSEN[s.id] ?? 0])],
+      : (CHOSEN[s.id] ?? []).map((li, k, arr) =>
+          frameFilter(arr.length > 1 ? `${s.id}-${k + 1}` : s.id, arr.length > 1 ? `${s.name} ${k + 1}` : s.name, s.accent, s.looks[li])),
   );
 }
 
