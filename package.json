@@ -1,0 +1,24 @@
+{
+  "name": "pikko-cam",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "copy-wasm": "node scripts/copy-wasm.mjs",
+    "dev": "npm run copy-wasm && vite",
+    "build": "npm run copy-wasm && tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@fontsource/black-han-sans": "^5.3.1",
+    "@mediapipe/tasks-vision": "^1.5.0",
+    "galmuri": "^2.40.3",
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4",
+    "vite-plugin-pwa": "^2.0.0"
+  }
+}

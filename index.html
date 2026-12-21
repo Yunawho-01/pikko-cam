@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="ko">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#ff3ec8" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="삐코캠" />
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <title>삐코캠</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="stage"></canvas>
+      <video id="video" playsinline muted autoplay></video>
+
+      <header class="topbar">
+        <div class="logo">PIKKO<span>CAM</span></div>
+        <div class="top-actions">
+          <button id="btn-help" class="jelly small" aria-label="손동작 도움말">?</button>
+          <button id="btn-flip" class="jelly small" aria-label="카메라 전환">⟲</button>
+        </div>
+      </header>
+
+      <div id="pikko-wrap"><canvas id="pikko"></canvas><div id="zzz">Z<sup>z</sup></div></div>
+
+      <div id="gesture-toast" class="toast"></div>
+      <div id="intensity"><div class="bar"><div class="fill"></div></div><span>강도</span></div>
+      <div id="countdown"></div>
+      <div id="flash"></div>
+      <div id="datestamp" class="hidden"></div>
+
+      <footer class="bottom">
+        <div id="filters" class="filters"></div>
+        <div class="controls">
+          <button id="btn-gallery" class="thumb" aria-label="최근 사진"></button>
+          <button id="btn-shutter" class="shutter" aria-label="촬영"><span></span></button>
+          <button id="btn-hands" class="jelly small on" aria-label="손동작 인식 켜기/끄기">✋</button>
+        </div>
+      </footer>
+
+      <div id="preview" class="modal hidden">
+        <div class="modal-card">
+          <img id="preview-img" alt="촬영한 사진" />
+          <div class="modal-actions">
+            <button id="btn-save" class="jelly">저장하기</button>
+            <button id="btn-share" class="jelly alt">공유하기</button>
+            <button id="btn-close" class="jelly ghost">닫기</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="help" class="modal hidden">
+        <div class="modal-card help">
+          <h2>삐코 손동작 사전</h2>
+          <ul>
+            <li><b>✌️ 브이</b><span>반짝이가 팡 터져요</span></li>
+            <li><b>🫶 손가락 하트</b><span>젤리 하트가 둥실</span></li>
+            <li><b>🖐️ 손바닥 펴고 멈추기</b><span>홀로그램 필터</span></li>
+            <li><b>👍 엄지 척</b><span>3초 뒤 찰칵</span></li>
+            <li><b>🤏 엄지와 검지만 펴기</b><span>손가락 간격으로 필터 강도 조절</span></li>
+            <li><b>✊ 주먹</b><span>원본으로 되돌리기</span></li>
+            <li><b>👋 손바닥 좌우로 휘두르기</b><span>다음 필터</span></li>
+          </ul>
+          <button id="btn-help-close" class="jelly">알겠어!</button>
+        </div>
+      </div>
+
+      <div id="loading">
+        <div class="load-pikko"><div class="antenna"></div><div class="eyes"><i></i><i></i></div></div>
+        <p id="loading-text">삐코가 카메라를 켜는 중…</p>
+        <button id="btn-start" class="jelly hidden">카메라 켜기</button>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
