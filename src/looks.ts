@@ -948,37 +948,51 @@ const PHONE: FrameSet = {
       },
       sticker: phoneSticker,
     },
-    { // D: chat screen, your photo sent as a message, round avatar on top
+    { // D: a real-looking messages screen: header with avatar, bubbles with tails, your photo sent as a message
       body: true, face: true, grade: 'milk', static: true,
-      panels(W, H, p) {
-        const u = unit(W, H);
-        const ph = chatPhoto(W, H);
-        void u;
-        return [{ rect: ph, src: faceSrc(p, ph, 3.6), tone: 0, inHoles: true }];
-      },
+      panels(W, H, p) { const ph = chatPhoto(W, H); return [{ rect: ph, src: faceSrc(p, ph, 3.2), tone: 0, inHoles: true }]; },
       back(g, W, H) {
         const u = unit(W, H);
         g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
-        frost(g, 0, 0, W, 128 * u, 0, 0.7);
-        statusBar(g, W, u, '#1b1d22');
-        appIcon(g, W / 2 - 26 * u, 46 * u, 52 * u, '#ffd6e8', '#ff7fb6');
-        g.fillStyle = '#1b1d22'; rr(g, W / 2 - 24 * u, 104 * u, 48 * u, 8 * u, 4 * u); g.fill();
-        const bub = (x: number, y: number, w: number, h: number, me: boolean) => {
-          g.fillStyle = me ? '#2f8bff' : '#e9e9ee'; rr(g, x, y, w, h, 18 * u); g.fill();
-          lines(g, x + 14 * u, y + 13 * u, w - 28 * u, Math.max(1, Math.round((h - 20 * u) / (12 * u))), 12 * u, me ? 'rgba(255,255,255,.75)' : '#b7b9c2', 4 * u);
-        };
-        bub(14 * u, 150 * u, W * 0.55, 40 * u, false);
-        bub(14 * u, 198 * u, W * 0.4, 40 * u, false);
-        bub(W * 0.42, 252 * u, W * 0.52, 40 * u, true);
+        // header
+        g.fillStyle = 'rgba(246,246,248,.96)'; g.fillRect(0, 0, W, 118 * u); g.fillStyle = '#d8d8dc'; g.fillRect(0, 118 * u, W, 1);
+        statusBar(g, W, u, '#000000');
+        g.strokeStyle = '#007aff'; g.lineWidth = 3 * u; g.lineCap = 'round'; g.lineJoin = 'round';
+        g.beginPath(); g.moveTo(24 * u, 62 * u); g.lineTo(15 * u, 72 * u); g.lineTo(24 * u, 82 * u); g.stroke();
+        g.fillStyle = '#007aff'; rr(g, 30 * u, 62 * u, 26 * u, 20 * u, 10 * u); g.fill(); uiText(g, '12', 43 * u, 72.5 * u, 12 * u, '#ffffff', 'center', 700);
+        const av = g.createLinearGradient(0, 48 * u, 0, 92 * u); av.addColorStop(0, '#a9aeb8'); av.addColorStop(1, '#868b95');
+        g.fillStyle = av; g.beginPath(); g.arc(W / 2, 70 * u, 22 * u, 0, TAU); g.fill();
+        uiText(g, 'PK', W / 2, 71 * u, 16 * u, '#ffffff', 'center', 600);
+        uiText(g, '삐코 ›', W / 2, 104 * u, 11 * u, '#000000', 'center', 500);
+        g.strokeStyle = '#007aff'; g.lineWidth = 2 * u; rr(g, W - 46 * u, 63 * u, 20 * u, 14 * u, 3 * u); g.stroke();
+        g.beginPath(); g.moveTo(W - 26 * u, 70 * u); g.lineTo(W - 18 * u, 65 * u); g.lineTo(W - 18 * u, 75 * u); g.closePath(); g.stroke();
+        // conversation
         const ph = chatPhoto(W, H);
+        let y = 138 * u;
+        uiText(g, 'iMessage', W / 2, y, 10.5 * u, '#8e8e93', 'center', 600); y += 15 * u;
+        uiText(g, '오늘 오후 6:02', W / 2, y, 10.5 * u, '#8e8e93', 'center', 400); y += 16 * u;
+        const msgs: [string, boolean][] = [['오늘 찍은 사진 보내줘!', false], ['필터 뭐 썼어? 궁금해', false], ['잠깐만 방금 찍은 거 ㅎㅎ', true]];
+        for (const [t, me] of msgs) { y = chatBubble(g, W, y, t, me, u) + 4 * u; }
+        void ph;
         hole(g, () => { rr(g, ph.x, ph.y, ph.w, ph.h, 18 * u); g.fill(); });
-        g.fillStyle = '#f4f5f8'; g.fillRect(0, H - 64 * u, W, 64 * u);
-        g.strokeStyle = '#c9ccd4'; g.lineWidth = 1.5; rr(g, 54 * u, H - 50 * u, W - 70 * u, 34 * u, 17 * u); g.stroke();
-        g.fillStyle = '#c9ccd4'; g.beginPath(); g.arc(30 * u, H - 33 * u, 14 * u, 0, TAU); g.fill();
+        uiText(g, '읽음 오후 6:03', W - 16 * u, ph.y + ph.h + 12 * u, 10.5 * u, '#8e8e93', 'right', 500);
+        if (ph.y + ph.h + 30 * u < H - 110 * u) chatBubble(g, W, ph.y + ph.h + 26 * u, '헐 완전 잘 나왔다', false, u);
+        // input bar
+        g.fillStyle = 'rgba(255,255,255,.96)'; g.fillRect(0, H - 70 * u, W, 70 * u);
+        g.fillStyle = '#e9e9eb'; g.beginPath(); g.arc(26 * u, H - 44 * u, 15 * u, 0, TAU); g.fill();
+        g.strokeStyle = '#7c7c80'; g.lineWidth = 2 * u; g.beginPath(); g.moveTo(26 * u, H - 51 * u); g.lineTo(26 * u, H - 37 * u); g.moveTo(19 * u, H - 44 * u); g.lineTo(33 * u, H - 44 * u); g.stroke();
+        g.strokeStyle = '#c7c7cc'; g.lineWidth = 1.2 * u; rr(g, 50 * u, H - 60 * u, W - 64 * u, 32 * u, 16 * u); g.stroke();
+        uiText(g, 'iMessage', 64 * u, H - 43.5 * u, 15 * u, '#b8b8bd', 'left', 400);
+        g.strokeStyle = '#b8b8bd'; g.lineWidth = 2 * u; rr(g, W - 36 * u, H - 52 * u, 8 * u, 13 * u, 4 * u); g.stroke();
+        g.beginPath(); g.arc(W - 32 * u, H - 43 * u, 7 * u, 0.1, Math.PI - 0.1); g.stroke();
+        g.fillStyle = '#000'; rr(g, W / 2 - 67 * u, H - 10 * u, 134 * u, 5 * u, 3 * u); g.fill();
       },
       front(g, W, H) {
         const u = unit(W, H);
-        const ph = chatPhoto(W, H); g.save(); g.translate(ph.x + 6 * u, ph.y + ph.h - 4 * u); heartSticker(g, '#ff4f7b', 26 * u); g.restore();
+        const ph = chatPhoto(W, H);
+        // a tapback heart on the photo
+        g.save(); shadowed(g, 6, 1, 'rgba(0,0,0,.18)', () => { g.fillStyle = '#e9e9eb'; g.beginPath(); g.arc(ph.x + 4 * u, ph.y + 4 * u, 16 * u, 0, TAU); g.fill(); });
+        heartPath(g, ph.x + 4 * u, ph.y + 3 * u, 16 * u); g.fillStyle = '#ff2d55'; g.fill(); g.restore();
       },
       sticker: phoneSticker,
     },
@@ -1033,8 +1047,24 @@ function fakePhoto(g: Ctx, r: Rect, i: number) {
 }
 function chatPhoto(W: number, H: number): Rect {
   const u = unit(W, H);
-  const h = Math.min(H - 300 * u - 64 * u, W * 0.72 * 1.25), w = h / 1.25;
-  return { x: W - w - 14 * u, y: 298 * u, w, h };
+  const y = 300 * u, h = Math.min(H - y - 140 * u, W * 0.68 * 1.3), w = h / 1.3;
+  return { x: W - w - 14 * u, y, w, h };
+}
+/** one message bubble with its tail; returns the y under it */
+function chatBubble(g: Ctx, W: number, y: number, text: string, me: boolean, u: number) {
+  const fs = 15 * u, pad = 12 * u, h = 34 * u;
+  g.font = UI_FONT.replace('700', '400').replace('{s}', String(Math.round(fs)));
+  const w = Math.min(W * 0.72, g.measureText(text).width + pad * 2);
+  const x = me ? W - 14 * u - w : 14 * u;
+  g.fillStyle = me ? '#0a84ff' : '#e9e9eb';
+  rr(g, x, y, w, h, 17 * u); g.fill();
+  // tail
+  g.beginPath();
+  if (me) { g.moveTo(x + w - 10 * u, y + h - 12 * u); g.quadraticCurveTo(x + w, y + h, x + w + 6 * u, y + h); g.quadraticCurveTo(x + w - 6 * u, y + h + 1 * u, x + w - 18 * u, y + h - 4 * u); }
+  else { g.moveTo(x + 10 * u, y + h - 12 * u); g.quadraticCurveTo(x, y + h, x - 6 * u, y + h); g.quadraticCurveTo(x + 6 * u, y + h + 1 * u, x + 18 * u, y + h - 4 * u); }
+  g.fill();
+  uiText(g, text, x + pad, y + h / 2 + 0.5 * u, fs, me ? '#ffffff' : '#000000', 'left', 400);
+  return y + h + 6 * u;
 }
 function grid(W: number, H: number): Rect[] {
   const u = unit(W, H);
@@ -1670,9 +1700,10 @@ function lemon(g: Ctx, x: number, y: number, r: number, rot: number) {
   g.restore();
 }
 /** a real pair of glasses lying diagonally: lens 1 around your face, lens 2 lower right */
-function specs(W: number, H: number, p: Person) {
-  const R = clamp(p.r * 1.75, 70, Math.min(W, H) * 0.32), a = 0.72;
-  const l1 = { x: clamp(p.face.x, R, W - R), y: clamp(p.face.y + p.r * 0.1, R * 1.1, H - R * 3) };
+function specs(W: number, H: number, _p?: Person) {
+  // the glasses stay put, like in the reference; you move into the lens
+  const R = Math.min(W * 0.27, H * 0.17), a = 0.72;
+  const l1 = { x: W * 0.42, y: H * 0.3 };
   const d = R * 2.55;
   const l2 = { x: l1.x + Math.cos(a) * d, y: l1.y + Math.sin(a) * d };
   return { l1, l2, R, a };
@@ -1718,7 +1749,7 @@ function drawSpecs(g: Ctx, sp: ReturnType<typeof specs>, u: number) {
 const GLASSES: FrameSet = {
   id: 'glasses', name: '안경 렌즈', accent: 0x9fd2ff,
   looks: [{
-    face: true, grade: 'milk',
+    static: true, grade: 'milk',
     panels: (W, H) => [blurAround(W, H)],
     back(g, W, H, _t, p) {
       veil(g, W, H, 0.1);
@@ -1935,11 +1966,20 @@ const WIDGET: FrameSet = {
       // the original widget, cable, stars, doodles, photo frame and plush sticker, as they are in the reference
       drawRef(g, W, H, 'widget', WG_A, false);
       refImg('widget');
-      // line-art headphones that follow your head
-      const L = onFace(p, -1.0, 0.05), R = onFace(p, 1.0, 0.05), top = onFace(p, 0, -1.6);
-      g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = p.r * 0.07; g.lineCap = 'round'; g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 3;
-      g.beginPath(); g.moveTo(L.x, L.y - p.r * 0.3); g.quadraticCurveTo(top.x, top.y - p.r * 0.4, R.x, R.y - p.r * 0.3); g.stroke();
-      for (const c of [L, R]) { g.save(); g.translate(c.x, c.y); g.rotate(p.tilt); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, 0, p.r * 0.2, p.r * 0.32, 0, 0, TAU); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 1.2; g.stroke(); g.restore(); }
+      // line-art headphones that follow your head: band over the crown, cups on the ears
+      const L = onFace(p, -1.12, -0.2), R = onFace(p, 1.12, -0.2), top = onFace(p, 0, -1.95);
+      const cw = p.r * 0.3, chh = p.r * 0.46;
+      g.save(); g.lineCap = 'round';
+      const band = () => { g.beginPath(); g.moveTo(L.x, L.y - chh * 0.6); g.bezierCurveTo(L.x - p.r * 0.1, top.y, R.x + p.r * 0.1, top.y, R.x, R.y - chh * 0.6); g.stroke(); };
+      g.strokeStyle = '#1a1a1a'; g.lineWidth = p.r * 0.13; band();
+      g.strokeStyle = '#ffffff'; g.lineWidth = p.r * 0.085; band();
+      for (const c of [L, R]) {
+        g.save(); g.translate(c.x, c.y); g.rotate(p.tilt);
+        g.fillStyle = '#ffffff'; g.strokeStyle = '#1a1a1a'; g.lineWidth = p.r * 0.025;
+        g.beginPath(); g.ellipse(0, 0, cw, chh, 0, 0, TAU); g.fill(); g.stroke();
+        g.beginPath(); g.ellipse(0, 0, cw * 0.62, chh * 0.7, 0, 0, TAU); g.stroke();
+        g.restore();
+      }
       g.restore();
     },
     sticker: simpleSticker('#ffffff'),

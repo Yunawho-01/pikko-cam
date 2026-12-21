@@ -21,6 +21,10 @@
   --text-3: rgba(245, 245, 244, .48);
   /* the one pink dot */
   --accent: #ff4fa3;
+  /* mascot colours */
+  --bunny: #f4eee2;
+  --bunny-blue: #1f6fff;
+  --bunny-orange: #ff6a1f;
   --accent-text: #ffd0e6;
   /* over the camera */
   --veil: rgba(14, 14, 16, .36);
@@ -191,22 +195,39 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 }
 .thumb:active { transform: scale(.94); }
 
-/* the shutter is Pikko's face */
+/* the shutter is Pikko's face: a cream bunny with a blue bow */
 .shutter {
   position: relative; width: 84px; height: 84px; border-radius: 50%;
   display: grid; place-items: center;
   box-shadow: inset 0 0 0 4px var(--text);
   transition: transform var(--fast) var(--ease);
 }
-.shutter::before { content: ''; position: absolute; top: -12px; left: 50%; width: 2px; height: 12px; margin-left: -1px; border-radius: 1px; background: var(--text); }
-.shutter::after { content: ''; position: absolute; top: -20px; left: 50%; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; background: var(--accent); }
-.shutter .face {
-  width: 68px; height: 68px; border-radius: 50%; background: var(--text);
-  display: flex; justify-content: center; align-items: center; gap: 12px;
-  transition: background-color var(--fast) var(--ease);
+/* bow loops: cream outside, blue inside */
+.shutter::before, .shutter::after {
+  content: ''; position: absolute; top: -13px; width: 20px; height: 14px; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 55%, var(--bunny-blue) 0 42%, var(--bunny) 46%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, .25);
 }
-.shutter .face i { width: 8px; height: 16px; border-radius: 4px; background: var(--bg); }
-.shutter:hover .face { background: #ffffff; }
+.shutter::before { left: 50%; margin-left: -21px; transform: rotate(-18deg); }
+.shutter::after { left: 50%; margin-left: 1px; transform: rotate(18deg); }
+.shutter .face {
+  position: relative; width: 68px; height: 68px; border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 61%, var(--bunny-orange) 0 2.6px, transparent 3.2px),
+    radial-gradient(ellipse 5.5px 3.5px at 25% 64%, rgba(255, 106, 31, .85) 0 98%, transparent),
+    radial-gradient(ellipse 5.5px 3.5px at 75% 64%, rgba(255, 106, 31, .85) 0 98%, transparent),
+    radial-gradient(circle at 36% 30%, #fffdf8, var(--bunny) 60%, #e7dfcf);
+  display: flex; justify-content: center; align-items: center; gap: 18px; padding-bottom: 4px; box-sizing: border-box;
+  transition: filter var(--fast) var(--ease);
+}
+.shutter .face::before {
+  /* gingham knot */
+  content: ''; position: absolute; top: -9px; left: 50%; width: 12px; height: 10px; margin-left: -6px; border-radius: 4px;
+  background: repeating-linear-gradient(0deg, rgba(31, 111, 255, .55) 0 2px, transparent 2px 4px), repeating-linear-gradient(90deg, rgba(31, 111, 255, .55) 0 2px, #fff 2px 4px);
+  z-index: 1;
+}
+.shutter .face i { width: 7px; height: 8px; border-radius: 50%; background: #141018; box-shadow: inset 1.5px 1.5px 0 -0.5px #fff; }
+.shutter:hover .face { filter: brightness(1.04); }
 .shutter:active { transform: scale(.94); }
 .shutter.blink .face i { animation: shut-blink 240ms var(--ease); }
 @keyframes shut-blink { 50% { transform: scaleY(.12); } }
@@ -267,13 +288,29 @@ button:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
 #loading .logo { margin-top: 12px; text-shadow: none; }
 #loading p { margin: 0; font-size: 15px; color: var(--text-2); line-height: 1.6; }
 .load-pikko {
-  position: relative; width: 104px; height: 104px; margin-top: 32px; border-radius: 50%;
-  background: var(--text);
+  position: relative; width: 104px; height: 96px; margin-top: 40px; border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 62%, var(--bunny-orange) 0 3.5px, transparent 4.2px),
+    radial-gradient(ellipse 10px 6px at 22% 66%, rgba(255, 106, 31, .85) 0 98%, transparent),
+    radial-gradient(ellipse 10px 6px at 78% 66%, rgba(255, 106, 31, .85) 0 98%, transparent),
+    radial-gradient(circle at 36% 30%, #fffdf8, var(--bunny) 60%, #e2d9c6);
 }
-.load-pikko .antenna { position: absolute; left: 50%; top: -28px; width: 4px; height: 28px; margin-left: -2px; border-radius: 2px; background: #cfd3dc; }
-.load-pikko .antenna::after { content: ''; position: absolute; top: -10px; left: -6px; width: 16px; height: 16px; border-radius: 50%; background: var(--accent); }
-.load-pikko .eyes { position: absolute; top: 38px; left: 0; right: 0; display: flex; justify-content: center; gap: 20px; }
-.load-pikko .eyes i { width: 12px; height: 20px; border-radius: 6px; background: var(--bg); animation: blink 3.2s infinite; }
+/* droopy ears and the bow on top */
+.load-pikko::before, .load-pikko::after {
+  content: ''; position: absolute; top: 6px; width: 30px; height: 64px; border-radius: 50%;
+  background: radial-gradient(circle at 40% 30%, #fffdf8, var(--bunny) 70%, #e2d9c6); z-index: -1;
+}
+.load-pikko::before { left: -18px; transform: rotate(38deg); }
+.load-pikko::after { right: -18px; transform: rotate(-38deg); }
+.load-pikko .antenna { position: absolute; left: 50%; top: -18px; width: 64px; height: 26px; margin-left: -32px; }
+.load-pikko .antenna::before, .load-pikko .antenna::after {
+  content: ''; position: absolute; top: 0; width: 30px; height: 22px; border-radius: 50%;
+  background: radial-gradient(ellipse at 50% 55%, var(--bunny-blue) 0 40%, var(--bunny) 45%);
+}
+.load-pikko .antenna::before { left: 0; transform: rotate(-16deg); }
+.load-pikko .antenna::after { right: 0; transform: rotate(16deg); }
+.load-pikko .eyes { position: absolute; top: 44px; left: 0; right: 0; display: flex; justify-content: center; gap: 34px; }
+.load-pikko .eyes i { width: 10px; height: 11px; border-radius: 50%; background: #141018; animation: blink 3.2s infinite; }
 @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 
 .chip-sep { flex: 0 0 auto; align-self: center; padding: 0 2px 0 6px; font-size: 12px; color: rgba(255,255,255,.5); white-space: nowrap; }
