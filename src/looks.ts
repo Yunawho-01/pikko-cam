@@ -194,17 +194,13 @@ const GAME: FrameSet = {
     },
     { // C: plumbob + needs panel + round portrait, like a game HUD
       body: true, face: true, grade: 'soft',
-      panels(W, H, p) {
-        const u = unit(W, H);
-        const d = { x: 16 * u, y: H - 150 * u, w: 74 * u, h: 74 * u };
-        return [{ rect: d, src: faceSrc(p, d, 1.7), tone: 4, inHoles: true }];
-      },
       back(g, W, H, _t, _p) {
         const u = unit(W, H);
         // HUD tray
         g.fillStyle = 'rgba(18,40,90,.78)'; rr(g, 8 * u, H - 160 * u, W - 16 * u, 94 * u, 18 * u); g.fill();
         g.strokeStyle = 'rgba(160,220,255,.9)'; g.lineWidth = 2; g.stroke();
-        hole(g, () => { g.beginPath(); g.arc(53 * u, H - 113 * u, 35 * u, 0, TAU); g.fill(); });
+        g.fillStyle = '#bfe8ff'; g.beginPath(); g.arc(53 * u, H - 113 * u, 35 * u, 0, TAU); g.fill();
+        gem(g, 53 * u, H - 116 * u, 26 * u, 0.4, GREEN, '#7dff4a');
         g.strokeStyle = '#7dff4a'; g.lineWidth = 4 * u; g.beginPath(); g.arc(53 * u, H - 113 * u, 37 * u, 0, TAU); g.stroke();
         // needs meters
         const bx = 104 * u;
@@ -290,6 +286,29 @@ function miniPlayer(g: Ctx, x: number, y: number, w: number, body: string, dark:
   g.fillStyle = '#fff'; rr(g, x + w / 2 - 5, y + h - 2, 10, 8, 2); g.fill();
   return { screen: { x: x + w * 0.1, y: y + w * 0.1, w: w * 0.8, h: w * 0.56 }, plug: { x: x + w / 2, y: y + h + 6 } };
 }
+/** glossy white earbud sitting in the ear: rounded head, dark speaker grille, long stem */
+function earPod(g: Ctx, x: number, y: number, s: number, side: number, tilt: number) {
+  g.save();
+  g.translate(x, y); g.rotate(tilt + side * 0.18);
+  g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = s * 0.25; g.shadowOffsetY = s * 0.06;
+  // stem
+  const sg = g.createLinearGradient(-s * 0.16, 0, s * 0.16, 0);
+  sg.addColorStop(0, '#d9dce2'); sg.addColorStop(0.35, '#ffffff'); sg.addColorStop(1, '#c9ccd4');
+  g.fillStyle = sg; rr(g, -s * 0.15 + side * s * 0.05, s * 0.15, s * 0.3, s * 1.25, s * 0.15); g.fill();
+  // head
+  const hg = g.createRadialGradient(-side * s * 0.15, -s * 0.2, s * 0.05, 0, 0, s * 0.62);
+  hg.addColorStop(0, '#ffffff'); hg.addColorStop(0.6, '#f1f2f5'); hg.addColorStop(1, '#bfc3cc');
+  g.fillStyle = hg; g.beginPath(); g.ellipse(0, 0, s * 0.5, s * 0.56, 0, 0, TAU); g.fill();
+  g.shadowBlur = 0; g.shadowOffsetY = 0;
+  // grille
+  g.fillStyle = '#3a3d44'; g.beginPath(); g.ellipse(side * s * 0.18, -s * 0.02, s * 0.13, s * 0.2, side * 0.3, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.ellipse(side * s * 0.16, -s * 0.08, s * 0.05, s * 0.07, 0, 0, TAU); g.fill();
+  // stem tip and gloss
+  g.fillStyle = '#9aa0ab'; g.beginPath(); g.ellipse(side * s * 0.05, s * 1.38, s * 0.11, s * 0.05, 0, 0, TAU); g.fill();
+  g.fillStyle = 'rgba(255,255,255,.9)'; g.beginPath(); g.ellipse(-side * s * 0.2, -s * 0.24, s * 0.12, s * 0.06, -0.6 * side, 0, TAU); g.fill();
+  g.fillRect(-s * 0.08 + side * s * 0.05, s * 0.3, s * 0.05, s * 0.9);
+  g.restore();
+}
 function cheekStar(g: Ctx, c: Pt, s: number, col: string, t: number) {
   sparkle(g, c.x, c.y, s * (1 + Math.sin(t * 3) * 0.08), col);
 }
@@ -309,20 +328,16 @@ const MUSIC: FrameSet = {
   looks: [
     { // A: pink player in the corner (showing your face), white wired earphones to your ears, doodles
       body: true, face: true, grade: 'pastel',
-      panels(W, H, p) {
-        const r = playerRect(W, H);
-        const d = { x: r.x + r.w * 0.1, y: r.y + r.w * 0.1, w: r.w * 0.8, h: r.w * 0.56 };
-        return [{ rect: d, src: faceSrc(p, d, 2.4), tone: 0 }];
-      },
       back: () => {},
       front(g, W, H, t, p) {
         const u = unit(W, H);
         const r = playerRect(W, H);
         cable(g, { x: r.x + r.w / 2, y: r.y + r.h + 6 }, p, '#ffffff', 2.6 * u);
         const pl = miniPlayer(g, r.x, r.y, r.w, '#f6c3d3', '#d2557f');
-        hole(g, () => { rr(g, pl.screen.x, pl.screen.y, pl.screen.w, pl.screen.h, 4); g.fill(); });
-        earbud(g, p.earL.x, p.earL.y, p.r * 0.22, -1);
-        earbud(g, p.earR.x, p.earR.y, p.r * 0.22, 1);
+        g.fillStyle = '#ffe3ee'; rr(g, pl.screen.x, pl.screen.y, pl.screen.w, pl.screen.h, 4); g.fill();
+        heartSticker(g, '#ff9cc8', 0); g.save(); g.translate(pl.screen.x + pl.screen.w / 2, pl.screen.y + pl.screen.h / 2); heartSticker(g, '#ff8fbf', pl.screen.h * 0.6); g.restore();
+        earPod(g, p.earL.x, p.earL.y, p.r * 0.3, -1, p.tilt);
+        earPod(g, p.earR.x, p.earR.y, p.r * 0.3, 1, p.tilt);
         cheekStar(g, cheek(p, -1), p.r * 0.16, '#ff7fb6', t);
         cheekStar(g, cheek(p, 1), p.r * 0.16, '#ff7fb6', t + 1);
         musicNote(g, 22 * u, H * 0.4, 30 * u, '#fff', 2.2 * u);
@@ -337,11 +352,6 @@ const MUSIC: FrameSet = {
     },
     { // B: chunky white player with a click wheel, blue doodles
       body: true, face: true, grade: 'milk',
-      panels(W, H, p) {
-        const u = unit(W, H);
-        const d = { x: 30 * u, y: 80 * u, w: 90 * u, h: 66 * u };
-        return [{ rect: d, src: faceSrc(p, d, 2.4), tone: 0, inHoles: false }];
-      },
       back: () => {},
       front(g, W, H, t, p) {
         const u = unit(W, H);
@@ -349,14 +359,17 @@ const MUSIC: FrameSet = {
         cable(g, { x: x + w / 2, y: y + h + 4 }, p, '#ffffff', 3 * u, false);
         shadowed(g, 12, 5, 'rgba(0,0,40,.3)', () => { const gr = g.createLinearGradient(x, y, x + w, y + h); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#dfe5ee'); g.fillStyle = gr; rr(g, x, y, w, h, 16 * u); g.fill(); });
         g.fillStyle = '#20242c'; rr(g, x + 8 * u, y + 8 * u, w - 16 * u, 78 * u, 6 * u); g.fill();
-        hole(g, () => { g.fillRect(x + 10 * u, y + 10 * u, w - 20 * u, 66 * u); });
+        const ag = g.createLinearGradient(x, y, x + w, y + 80 * u);
+        ag.addColorStop(0, '#9fd2ff'); ag.addColorStop(0.5, '#d7c9ff'); ag.addColorStop(1, '#ffc9e6');
+        g.fillStyle = ag; g.fillRect(x + 10 * u, y + 10 * u, w - 20 * u, 66 * u);
+        for (let k = 0; k < 9; k++) { const bh = (10 + Math.abs(Math.sin(t * 4 + k * 1.3)) * 30) * u; g.fillStyle = 'rgba(255,255,255,.85)'; g.fillRect(x + 16 * u + k * 9.5 * u, y + 70 * u - bh, 6 * u, bh); }
         const cx = x + w / 2, cy = y + 128 * u;
         g.fillStyle = '#eef1f6'; g.beginPath(); g.arc(cx, cy, 34 * u, 0, TAU); g.fill();
         g.strokeStyle = '#cfd6e2'; g.lineWidth = 1.5; g.stroke();
         g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, cy, 13 * u, 0, TAU); g.fill(); g.stroke();
         playerIcons(g, cx, cy - 24 * u, 3 * u, '#9aa6b8');
-        earbud(g, p.earL.x, p.earL.y, p.r * 0.24, -1);
-        earbud(g, p.earR.x, p.earR.y, p.r * 0.24, 1);
+        earPod(g, p.earL.x, p.earL.y, p.r * 0.32, -1, p.tilt);
+        earPod(g, p.earR.x, p.earR.y, p.r * 0.32, 1, p.tilt);
         const blue = '#2f6bff';
         musicNote(g, W - 70 * u, H * 0.3 + bob(t, 2, 4), 34 * u, blue, 2.6 * u);
         musicNote(g, 40 * u, H * 0.6 + bob(t, 2, 4, 1), 26 * u, blue, 2.2 * u);
@@ -415,8 +428,8 @@ const MUSIC: FrameSet = {
         g.fillStyle = 'rgba(255,255,255,.5)'; g.beginPath(); g.arc(0, 0, R * 0.35, 0, TAU); g.fill();
         g.fillStyle = '#e8ecf3'; g.beginPath(); g.arc(0, 0, R * 0.14, 0, TAU); g.fill();
         g.restore();
-        earbud(g, p.earL.x, p.earL.y, p.r * 0.22, -1);
-        earbud(g, p.earR.x, p.earR.y, p.r * 0.22, 1);
+        earPod(g, p.earL.x, p.earL.y, p.r * 0.3, -1, p.tilt);
+        earPod(g, p.earR.x, p.earR.y, p.r * 0.3, 1, p.tilt);
         for (let i = 0; i < 8; i++) sparkle(g, (i * 131 + 40) % W, 120 * u + ((i * 197) % (H * 0.7)), (6 + (i % 3) * 3) * u * (0.7 + 0.3 * Math.sin(t * 3 + i)), '#ffffff');
         musicNote(g, W - 60 * u, H * 0.25, 30 * u, '#ffffff', 2.2 * u);
       },
@@ -846,16 +859,16 @@ const PHONE: FrameSet = {
       body: true, face: true, grade: 'milk', static: true,
       panels(W, H, p) {
         const u = unit(W, H);
-        const av = { x: W / 2 - 26 * u, y: 46 * u, w: 52 * u, h: 52 * u };
         const ph = { x: W * 0.36, y: H * 0.36, w: W * 0.58, h: W * 0.58 * 1.25 };
-        return [{ rect: av, src: faceSrc(p, av, 1.5), tone: 0, inHoles: true }, { rect: ph, src: faceSrc(p, ph, 3.6), tone: 0, inHoles: true }];
+        void u;
+        return [{ rect: ph, src: faceSrc(p, ph, 3.6), tone: 0, inHoles: true }];
       },
       back(g, W, H) {
         const u = unit(W, H);
         g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
         frost(g, 0, 0, W, 128 * u, 0, 0.7);
         statusBar(g, W, u, '#1b1d22');
-        hole(g, () => { g.beginPath(); g.arc(W / 2, 72 * u, 26 * u, 0, TAU); g.fill(); });
+        appIcon(g, W / 2 - 26 * u, 46 * u, 52 * u, '#ffd6e8', '#ff7fb6');
         g.fillStyle = '#1b1d22'; rr(g, W / 2 - 24 * u, 104 * u, 48 * u, 8 * u, 4 * u); g.fill();
         const bub = (x: number, y: number, w: number, h: number, me: boolean) => {
           g.fillStyle = me ? '#2f8bff' : '#e9e9ee'; rr(g, x, y, w, h, 18 * u); g.fill();
@@ -937,6 +950,17 @@ const posterSticker: Frame['sticker'] = (g, kind, seed) => {
   else if (kind === 'victory') glassStar(g, 0, 0, 16, seed % 1);
   else { g.fillStyle = ['#ffffff', '#ff7fc8', '#4fa8ff'][Math.floor(seed) % 3]; g.fillRect(-6, -6, 12, 12); }
 };
+/** pointillist fill: many small dots of a few soft colors inside a shape */
+function stipple(g: Ctx, shape: () => void, x: number, y: number, w: number, h: number, cols: string[], u: number) {
+  const rnd = seeded(77);
+  g.save(); shape(); g.clip();
+  const n = Math.round((w * h) / (14 * u * u));
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = cols[i % cols.length]; g.globalAlpha = 0.55 + rnd() * 0.45;
+    g.beginPath(); g.arc(x + rnd() * w, y + rnd() * h, (0.8 + rnd() * 1.6) * u, 0, TAU); g.fill();
+  }
+  g.restore();
+}
 function posterInset(W: number, H: number): Rect {
   const u = unit(W, H);
   return { x: W - 128 * u, y: H - 250 * u, w: 108 * u, h: 140 * u };
@@ -946,30 +970,25 @@ const POSTER: FrameSet = {
   looks: [
     { // A: blue poster, giant pink star behind you, pixel squares, glass cube, small photo card
       body: true, face: true, mode: 2, popOut: true, static: true,
-      panels(W, H, p) { const r = posterInset(W, H); return [{ rect: r, src: faceSrc(p, r, 3), tone: 4 }]; },
       back(g, W, H) {
         const u = unit(W, H);
-        const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#4f8cff'); bg.addColorStop(0.6, '#2a4fd0'); bg.addColorStop(1, '#8ec8ff');
+        const bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#8fb4ff'); bg.addColorStop(0.6, '#5f86e8'); bg.addColorStop(1, '#bcd8ff');
         g.fillStyle = bg; g.fillRect(0, 0, W, H);
-        halftoneDots(g, 0, H * 0.55, W, H * 0.45, 'rgba(255,170,220,.55)', 9 * u);
+        halftoneDots(g, 0, H * 0.6, W, H * 0.4, 'rgba(255,220,236,.45)', 9 * u);
         const R = W * 0.62, cx = W * 0.5, cy = H * 0.42;
-        g.save(); g.shadowColor = '#ffffff'; g.shadowBlur = 20;
-        starPath(g, cx, cy, R, R * 0.5, 5, -Math.PI / 2 + 0.15);
-        const sg = g.createLinearGradient(0, cy - R, 0, cy + R); sg.addColorStop(0, '#ffc6ea'); sg.addColorStop(1, '#ff6fbf');
-        g.fillStyle = sg; g.fill(); g.lineWidth = 6 * u; g.strokeStyle = '#ffffff'; g.stroke(); g.restore();
-        pixelSquares(g, 11, W, H, 40, ['#ffffff', '#ffffff', '#ff7fc8', '#1f35c8'], 10 * u);
-        const r = posterInset(W, H);
-        g.fillStyle = '#fff'; g.fillRect(r.x - 5 * u, r.y - 5 * u, r.w + 10 * u, r.h + 10 * u);
+        const star = () => starPath(g, cx, cy, R, R * 0.5, 5, -Math.PI / 2 + 0.15);
+        g.save(); g.shadowColor = '#ffffff'; g.shadowBlur = 16; star(); g.fillStyle = '#fdeaf3'; g.fill(); g.restore();
+        stipple(g, star, cx - R, cy - R, R * 2, R * 2, ['#f6b8d2', '#c9d8ff', '#ffffff', '#e9a6c6'], u);
+        star(); g.lineWidth = 5 * u; g.strokeStyle = '#ffffff'; g.stroke();
+        pixelSquares(g, 11, W, H, 34, ['#ffffff', '#ffffff', '#f7c3da', '#5f7fe0'], 10 * u);
         orbitRing(g, cx, H * 0.26, W * 0.36, '#ff7fd0');
       },
       front(g, W, H) {
         const u = unit(W, H);
-        ribbon(g, 16 * u, H - 120 * u, W * 0.6, '#3a7bff', '#ff7fc8');
+        ribbon(g, 16 * u, H - 120 * u, W * 0.6, '#7fa6ff', '#f7a8cc');
         glassCube(g, 52 * u, H * 0.62, 46 * u);
         glassStar(g, W - 46 * u, 110 * u, 26 * u, 0.2);
         for (let i = 0; i < 5; i++) sparkle(g, (i * 113 + 30) % W, 90 * u + ((i * 173) % (H * 0.6)), (8 + (i % 2) * 6) * u, '#ffffff');
-        const r = posterInset(W, H);
-        g.fillStyle = '#ff5fae'; g.fillRect(r.x - 5 * u, r.y + r.h + 5 * u, r.w + 10 * u, 6 * u);
       },
       sticker: posterSticker,
     },
@@ -1189,8 +1208,17 @@ const TREND: FrameSet = {
     trendLook('#c4e2f6', '#1d3a8a', 3), // C: baby blue
     { // D: 2x2 pop-art grid behind you
       body: true, grade: 'soft', ...PAPER, static: true,
-      panels(W, H) { return [0, 1, 2, 3].map((i) => ({ rect: { x: (i % 2) * W / 2 + 2, y: Math.floor(i / 2) * H / 2 + 2, w: W / 2 - 4, h: H / 2 - 4 }, src: FULL(W, H), tone: [2, 3, 5, 1][i] })); },
-      back(g, W, H) { g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H); hole(g, () => { for (let i = 0; i < 4; i++) g.fillRect((i % 2) * W / 2 + 2, Math.floor(i / 2) * H / 2 + 2, W / 2 - 4, H / 2 - 4); }); },
+      back(g, W, H) {
+        const u = unit(W, H);
+        g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+        const cols = [['#f6a9c3', '#fbd3e1'], ['#7f9cf0', '#c9d6ff'], ['#8a2140', '#f59ab8'], ['#3a3a3a', '#d8d8d8']];
+        for (let i = 0; i < 4; i++) {
+          const x = (i % 2) * W / 2 + 2, y = Math.floor(i / 2) * H / 2 + 2, w = W / 2 - 4, h = H / 2 - 4;
+          g.fillStyle = cols[i][0]; g.fillRect(x, y, w, h);
+          g.save(); g.beginPath(); g.rect(x, y, w, h); g.clip(); halftoneDots(g, x, y, w, h, cols[i][1], 11 * u); g.restore();
+        }
+        paperGrain(g, W, H);
+      },
       sticker: trendSticker('#ff6fa8'),
     },
   ],
@@ -1285,7 +1313,11 @@ function snsWindow(g: Ctx, r: Rect, u: number, accent: string, avatar?: { x: num
   g.strokeStyle = accent; g.lineWidth = 1.5 * u; g.strokeRect(r.x, r.y, r.w, r.h);
   g.fillStyle = accent; g.fillRect(r.x, r.y, r.w, 14 * u);
   g.fillStyle = '#fff'; g.fillRect(r.x + r.w - 12 * u, r.y + 3 * u, 8 * u, 8 * u);
-  if (avatar) hole(g, () => { g.beginPath(); g.arc(avatar.x, avatar.y, avatar.r, 0, TAU); g.fill(); });
+  if (avatar) {
+    g.fillStyle = '#e6e9ff'; g.beginPath(); g.arc(avatar.x, avatar.y, avatar.r, 0, TAU); g.fill();
+    g.fillStyle = accent === '#ffffff' ? '#9aa6ff' : accent; g.beginPath(); g.arc(avatar.x, avatar.y - avatar.r * 0.2, avatar.r * 0.35, 0, TAU); g.fill();
+    g.beginPath(); g.ellipse(avatar.x, avatar.y + avatar.r * 0.65, avatar.r * 0.6, avatar.r * 0.4, 0, Math.PI, 0); g.fill();
+  }
   const tx = avatar ? avatar.x + avatar.r + 10 * u : r.x + 10 * u;
   for (let i = 0; i < 3; i++) { g.fillStyle = '#222'; g.fillRect(tx + i * 26 * u, r.y + 26 * u, 14 * u, 5 * u); g.fillStyle = '#9aa'; g.fillRect(tx + i * 26 * u, r.y + 35 * u, 18 * u, 3 * u); }
   lines(g, r.x + 10 * u, r.y + r.h - 30 * u, r.w - 20 * u, 2, 9 * u, '#aab', 3 * u);
@@ -1318,9 +1350,8 @@ function snsAvatar(W: number, H: number) { const u = unit(W, H); return { x: 40 
 const snsLook = (bg: string, accent: string, copies: boolean): Frame => ({
   body: true, face: true, mode: 3, popOut: true, outline: true, outlineColor: bg === '#ffffff' ? '#111111' : '#ffffff',
   panels(W, H, p) {
-    const a = snsAvatar(W, H);
-    const d = { x: a.x - a.r, y: a.y - a.r, w: a.r * 2, h: a.r * 2 };
-    const out: Panel[] = [{ rect: d, src: faceSrc(p, d, 1.4), tone: 4, inHoles: true }];
+    const out: Panel[] = [];
+    void p;
     if (copies) out.push({ rect: { x: -W * 0.08, y: H * 0.5, w: W * 0.5, h: H * 0.5 }, src: FULL(W, H), cutout: true, tone: 1, outline: true });
     return out;
   },
@@ -1345,12 +1376,11 @@ const snsLook = (bg: string, accent: string, copies: boolean): Frame => ({
 const SNS: FrameSet = {
   id: 'sns', name: 'SNS 스토리', accent: 0x2343ff,
   looks: [
-    snsLook('#ffffff', SNS_BLUE, true), // A: as the reference
-    snsLook('#2343ff', '#ffffff', true), // B: cobalt page
+    snsLook('#ffffff', SNS_BLUE, false), // A: as the reference
+    snsLook('#2343ff', '#ffffff', false), // B: cobalt page
     snsLook('#f3f0ea', '#111111', false), // C: paper, black accents
     { // D: minimal: your camera in black & white with one profile window and tags
       body: true, face: true, mode: 3,
-      panels(W, H, p) { const a = snsAvatar(W, H); const d = { x: a.x - a.r, y: a.y - a.r, w: a.r * 2, h: a.r * 2 }; return [{ rect: d, src: faceSrc(p, d, 1.4), tone: 4, inHoles: true }]; },
       back(g, W, H) {
         const u = unit(W, H);
         const a = snsAvatar(W, H);
@@ -1369,4 +1399,639 @@ const SNS: FrameSet = {
   ],
 };
 
-export const FRAME_SETS: FrameSet[] = [GAME, MUSIC, STARS, DESKTOP, PHONE, POSTER, MAGAZINE, NAILS, TREND, JELLYSET, SNS];
+// ================================================================ NEW SETS (third reference batch)
+const PALE = '#c4f1ff';
+/** paint the whole back layer faintly, so "outside the holes" panels (blur) know where to draw */
+const veil = (g: Ctx, W: number, H: number, a = 0.02) => { g.fillStyle = `rgba(255,255,255,${a})`; g.fillRect(0, 0, W, H); };
+const blurAround = (W: number, H: number): Panel => ({ rect: FULL(W, H), src: FULL(W, H), tone: 8, outsideHoles: true });
+const simpleSticker = (col: string): Frame['sticker'] => (g, kind, seed) => {
+  if (kind === 'heart') heartSticker(g, col, 24);
+  else if (kind === 'victory') sparkle(g, 0, 0, 14, '#ffffff');
+  else starSticker(g, seed, col, 14);
+};
+
+// ---- 1. bubble punch: bubbles over the top half, a pale sheet with round holes below
+const BUBBLES: FrameSet = {
+  id: 'bubbles', name: '버블 펀칭', accent: 0x8fe3ff,
+  looks: [{
+    static: true, grade: 'milk',
+    back(g, W, H) {
+      const u = unit(W, H);
+      const rnd = seeded(41);
+      g.fillStyle = PALE;
+      for (let i = 0; i < 46; i++) { const r = (6 + rnd() * 20) * u; g.beginPath(); g.arc(rnd() * W, rnd() * H * 0.5, r, 0, TAU); g.fill(); }
+      g.fillRect(0, H * 0.5, W, H * 0.5);
+      hole(g, () => { const r2 = seeded(42); for (let i = 0; i < 44; i++) { const r = (6 + r2() * 22) * u; g.beginPath(); g.arc(r2() * W, H * 0.5 + r + r2() * (H * 0.5 - 2 * r), r, 0, TAU); g.fill(); } });
+    },
+    sticker: simpleSticker('#8fe3ff'),
+  }],
+};
+
+// ---- 2. scrapbook collage on a transparency checker, deep red frame below
+function checkerBg(g: Ctx, x: number, y: number, w: number, h: number, c: number) {
+  for (let yy = 0; yy < h; yy += c) for (let xx = 0; xx < w; xx += c) { g.fillStyle = ((xx + yy) / c) % 2 < 1 ? '#ffffff' : '#d9d9d9'; g.fillRect(x + xx, y + yy, c, c); }
+}
+function moss(g: Ctx, x: number, y: number, w: number, h: number) {
+  g.fillStyle = '#3f5f1f'; g.fillRect(x, y, w, h);
+  const rnd = seeded(5);
+  for (let i = 0; i < 160; i++) { g.fillStyle = ['#7fae2f', '#a9cf45', '#5f8a26', '#c6e06a'][i % 4]; g.beginPath(); g.arc(x + rnd() * w, y + rnd() * h, 2 + rnd() * 5, 0, TAU); g.fill(); }
+}
+function flameBlock(g: Ctx, x: number, y: number, w: number, h: number) {
+  const gr = g.createLinearGradient(x, y, x, y + h); gr.addColorStop(0, '#ff3b2f'); gr.addColorStop(0.6, '#ff9a1f'); gr.addColorStop(1, '#ffd23d');
+  g.fillStyle = gr; g.fillRect(x, y, w, h);
+  g.fillStyle = '#2f6bff'; g.beginPath(); g.moveTo(x + w * 0.2, y + h * 0.85); g.bezierCurveTo(x + w * 0.1, y + h * 0.3, x + w * 0.5, y + h * 0.5, x + w * 0.55, y + h * 0.15); g.bezierCurveTo(x + w * 0.9, y + h * 0.35, x + w * 0.8, y + h * 0.7, x + w * 0.75, y + h * 0.85); g.closePath(); g.fill();
+}
+const COLLAGE: FrameSet = {
+  id: 'collage', name: '스크랩 콜라주', accent: 0x2f6bff,
+  looks: [{
+    static: true, grade: 'soft',
+    back(g, W, H) {
+      const u = unit(W, H);
+      const split = H * 0.52;
+      checkerBg(g, 0, 0, W, split, 22 * u);
+      flameBlock(g, 30 * u, 26 * u, 100 * u, 120 * u);
+      moss(g, 12 * u, 120 * u, 64 * u, 80 * u);
+      g.fillStyle = '#fff200'; g.fillRect(12 * u, split - 150 * u, 100 * u, 110 * u);
+      lines(g, 22 * u, split - 136 * u, 70 * u, 4, 18 * u, '#111111', 9 * u);
+      g.fillStyle = '#e9e9e9'; g.fillRect(W - 120 * u, 70 * u, 110 * u, 130 * u);
+      g.strokeStyle = '#222'; g.lineWidth = 1.2; for (let i = 0; i < 8; i++) { g.beginPath(); g.moveTo(W - 112 * u + i * 12 * u, 78 * u); g.lineTo(W - 100 * u + i * 9 * u, 190 * u); g.stroke(); }
+      g.fillStyle = '#c9c94a'; g.fillRect(W - 130 * u, split - 160 * u, 120 * u, 120 * u);
+      const card = { x: W * 0.22, y: 52 * u, w: W * 0.56, h: split - 120 * u };
+      g.fillStyle = '#ffffff'; g.fillRect(card.x - 3, card.y - 3, card.w + 6, card.h + 6);
+      hole(g, () => g.fillRect(card.x, card.y, card.w, card.h));
+      g.strokeStyle = '#111'; g.lineWidth = 1; g.beginPath(); g.moveTo(W * 0.3, card.y + card.h); g.lineTo(W * 0.16, split - 20 * u); g.lineTo(W * 0.62, split - 20 * u); g.closePath(); g.stroke();
+      g.fillStyle = '#7a0a10'; g.fillRect(0, split, W, H - split);
+      hole(g, () => g.fillRect(14 * u, split + 26 * u, W - 28 * u, H - split - 90 * u));
+      g.fillStyle = '#ffd400'; g.fillRect(W - 52 * u, split + 70 * u, 30 * u, 40 * u);
+    },
+    front(g, W, H) {
+      const u = unit(W, H);
+      const split = H * 0.52;
+      g.strokeStyle = '#2f6bff'; g.lineWidth = 3 * u;
+      for (const [x, y, w, h] of [[0.2, 0.2, 0.22, 0.07], [0.55, 0.15, 0.24, 0.07], [0.86, 0.26, 0.2, 0.08], [0.36, 0.62, 0.42, 0.08], [0.74, 0.8, 0.2, 0.05], [-0.02, 0.92, 0.1, 0.1]] as number[][]) g.strokeRect(W * x, H * y, W * w, H * h);
+      g.strokeStyle = 'rgba(255,255,255,.85)'; g.lineWidth = 1; g.strokeRect(W * 0.36, 90 * u, W * 0.3, W * 0.3);
+      void split;
+    },
+    sticker: simpleSticker('#2f6bff'),
+  }],
+};
+
+// ---- 3. eyeglasses: a clear lens follows your face, everything else soft and blurred
+function lemon(g: Ctx, x: number, y: number, r: number, rot: number) {
+  g.save(); g.translate(x, y); g.rotate(rot);
+  g.fillStyle = '#ffd23d'; g.beginPath(); g.arc(0, 0, r, 0, Math.PI); g.fill();
+  g.fillStyle = '#fff3a8'; g.beginPath(); g.arc(0, 0, r * 0.86, 0, Math.PI); g.fill();
+  g.strokeStyle = '#ffd23d'; g.lineWidth = r * 0.06;
+  for (let i = 1; i < 6; i++) { const a = (i / 6) * Math.PI; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * r * 0.86, Math.sin(a) * r * 0.86); g.stroke(); }
+  g.restore();
+}
+function lensAt(W: number, H: number, p: Person) {
+  const R = Math.min(p.r * 2.4, W * 0.46);
+  return { x: clamp(p.face.x, R * 0.6, W - R * 0.6), y: clamp(p.face.y + p.r * 0.25, R * 0.7, H - R), R };
+}
+const GLASSES: FrameSet = {
+  id: 'glasses', name: '안경 렌즈', accent: 0x9fd2ff,
+  looks: [{
+    face: true, grade: 'milk',
+    panels: (W, H) => [blurAround(W, H)],
+    back(g, W, H, _t, p) {
+      veil(g, W, H, 0.1);
+      const l = lensAt(W, H, p);
+      hole(g, () => { g.beginPath(); g.ellipse(l.x, l.y, l.R * 0.92, l.R, 0, 0, TAU); g.fill(); });
+    },
+    front(g, W, H, _t, p) {
+      const u = unit(W, H);
+      const l = lensAt(W, H, p);
+      g.save(); g.beginPath(); g.rect(0, 0, W, H); g.ellipse(l.x, l.y, l.R * 0.92, l.R, 0, 0, TAU); g.clip('evenodd');
+      g.fillStyle = 'rgba(140,215,90,.72)'; g.beginPath(); g.arc(W * 0.22, H * 0.4, W * 0.3, 0, TAU); g.fill(); g.restore();
+      g.save(); g.strokeStyle = '#141414'; g.lineWidth = 7 * u; g.shadowColor = 'rgba(0,0,0,.35)'; g.shadowBlur = 8;
+      g.beginPath(); g.ellipse(l.x, l.y, l.R * 0.92, l.R, 0, 0, TAU); g.stroke();
+      const sx = l.x - l.R * 1.5, sy = l.y - l.R * 1.35, sr = l.R * 0.72;
+      g.beginPath(); g.ellipse(sx, sy, sr * 0.92, sr, -0.3, 0, TAU); g.stroke();
+      g.lineWidth = 6 * u; g.beginPath(); g.moveTo(sx + sr * 0.75, sy + sr * 0.5); g.quadraticCurveTo(l.x - l.R * 0.5, l.y - l.R * 1.25, l.x - l.R * 0.7, l.y - l.R * 0.75); g.stroke();
+      g.beginPath(); g.moveTo(l.x + l.R * 0.9, l.y - l.R * 0.3); g.lineTo(l.x + l.R * 1.35, l.y - l.R * 0.55); g.stroke();
+      g.restore();
+      g.save(); g.globalAlpha = 0.35; g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(l.x - l.R * 0.45, l.y - l.R * 0.55, l.R * 0.25, l.R * 0.08, -0.7, 0, TAU); g.fill(); g.restore();
+      g.save(); g.beginPath(); g.ellipse(l.x, l.y, l.R * 0.92, l.R, 0, 0, TAU); g.clip(); halftoneDots(g, l.x + l.R * 0.3, l.y - l.R, l.R * 0.7, l.R * 1.2, 'rgba(255,255,255,.55)', 9 * u); g.restore();
+      lemon(g, W * 0.82, H * 0.82, 46 * u, 0.5);
+      lemon(g, W * 0.95, H * 0.6, 30 * u, -0.4);
+    },
+    sticker: simpleSticker('#ffd23d'),
+  }],
+};
+
+// ---- 4. nine tiles, each a different art effect, over a blurred background
+function grid9(W: number, H: number) {
+  const s = Math.min(W * 0.9, H * 0.6), x0 = (W - s) / 2, y0 = Math.max(70, H * 0.42 - s / 2), c = s / 3;
+  return [0, 1, 2, 3, 4, 5, 6, 7, 8].map((i) => ({ x: x0 + (i % 3) * c + ((i * 7) % 5 - 2), y: y0 + Math.floor(i / 3) * c + ((i * 3) % 5 - 2), w: c, h: c }));
+}
+const GRID9: FrameSet = {
+  id: 'grid9', name: '아트 타일', accent: 0x3f5fff,
+  looks: [{
+    static: true, grade: 'soft',
+    panels(W, H) {
+      const tones = [6, 0, 4, 7, 0, 6, 9, 10, 3];
+      return [blurAround(W, H), ...grid9(W, H).map((r, i) => ({ rect: r, src: r, tone: tones[i] }))];
+    },
+    back(g, W, H) {
+      veil(g, W, H, 0.05);
+      const gs = grid9(W, H);
+      hole(g, () => gs.forEach((r) => g.fillRect(r.x, r.y, r.w, r.h)));
+    },
+    front(g, W, H) {
+      const gs = grid9(W, H);
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2;
+      gs.forEach((r) => g.strokeRect(r.x, r.y, r.w, r.h));
+      void W; void H;
+    },
+    sticker: simpleSticker('#3f5fff'),
+  }],
+};
+
+// ---- 5. personality labels fanning out from your head + a little cartoon of you
+/** colors sampled from the camera (hair, skin, top), updated by the app */
+export const personColors = { hair: '#2a1d1a', skin: '#f2c9ad', top: '#f4d3e6', bottom: '#2c2c34' };
+let chibiPose = 0;
+function chibi(g: Ctx, x: number, y: number, s: number, pose: number, c: typeof personColors) {
+  g.save(); g.translate(x, y); g.lineCap = 'round'; g.lineJoin = 'round';
+  const ol = '#3a2a2a';
+  const limb = (x1: number, y1: number, x2: number, y2: number, col: string, w: number) => {
+    g.strokeStyle = ol; g.lineWidth = w + 3; g.beginPath(); g.moveTo(x1 * s, y1 * s); g.lineTo(x2 * s, y2 * s); g.stroke();
+    g.strokeStyle = col; g.lineWidth = w; g.stroke();
+  };
+  // [left arm end, right arm end, left leg end, right leg end, body lean]
+  const P = [
+    [[-0.55, 0.25], [0.55, -0.35], [-0.2, 0.95], [0.22, 0.95], 0],     // wave
+    [[-0.5, 0.45], [0.45, -0.4], [-0.35, 0.9], [0.35, 0.95], 0.1],     // peace up
+    [[-0.6, -0.3], [0.6, -0.3], [-0.35, 0.8], [0.35, 0.8], 0],          // jump, arms up
+    [[-0.55, 0.1], [0.6, 0.3], [-0.45, 0.85], [0.4, 0.95], -0.15],      // run
+    [[-0.3, 0.45], [0.75, 0.05], [-0.18, 0.95], [0.2, 0.95], 0.05],     // point
+  ][pose % 5] as [number[], number[], number[], number[], number];
+  g.rotate(P[4]);
+  limb(-0.12, 0.6, P[2][0], P[2][1], c.skin, s * 0.09);
+  limb(0.12, 0.6, P[3][0], P[3][1], c.skin, s * 0.09);
+  g.fillStyle = '#5a3a2a'; for (const q of [P[2], P[3]]) { g.beginPath(); g.ellipse(q[0] * s, q[1] * s + s * 0.03, s * 0.09, s * 0.05, 0, 0, TAU); g.fill(); }
+  // body
+  g.fillStyle = c.top; g.strokeStyle = ol; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(-s * 0.2, s * 0.2); g.lineTo(s * 0.2, s * 0.2); g.lineTo(s * 0.25, s * 0.48); g.lineTo(-s * 0.25, s * 0.48); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle = c.bottom; g.beginPath(); g.moveTo(-s * 0.25, s * 0.48); g.lineTo(s * 0.25, s * 0.48); g.lineTo(s * 0.27, s * 0.64); g.lineTo(-s * 0.27, s * 0.64); g.closePath(); g.fill(); g.stroke();
+  limb(-0.18, 0.26, P[0][0], P[0][1], c.top, s * 0.08);
+  limb(0.18, 0.26, P[1][0], P[1][1], c.top, s * 0.08);
+  g.fillStyle = c.skin; for (const q of [P[0], P[1]]) { g.beginPath(); g.arc(q[0] * s, q[1] * s, s * 0.06, 0, TAU); g.fill(); }
+  // head
+  g.fillStyle = c.hair; g.beginPath(); g.ellipse(0, -s * 0.2, s * 0.44, s * 0.42, 0, 0, TAU); g.fill();
+  g.fillRect(-s * 0.44, -s * 0.2, s * 0.14, s * 0.36); g.fillRect(s * 0.3, -s * 0.2, s * 0.14, s * 0.36);
+  g.fillStyle = c.skin; g.beginPath(); g.ellipse(0, -s * 0.1, s * 0.34, s * 0.3, 0, 0, TAU); g.fill();
+  g.fillStyle = c.hair; g.beginPath(); g.moveTo(-s * 0.38, -s * 0.18); g.quadraticCurveTo(-s * 0.1, -s * 0.05, 0, -s * 0.28); g.quadraticCurveTo(s * 0.1, -s * 0.05, s * 0.38, -s * 0.18); g.lineTo(s * 0.36, -s * 0.5); g.lineTo(-s * 0.36, -s * 0.5); g.closePath(); g.fill();
+  for (const ex of [-0.14, 0.14]) { g.fillStyle = '#fff'; g.beginPath(); g.arc(ex * s, -s * 0.06, s * 0.085, 0, TAU); g.fill(); g.strokeStyle = ol; g.lineWidth = 1.5; g.stroke(); g.fillStyle = '#111'; g.beginPath(); g.arc(ex * s, -s * 0.06, s * 0.03, 0, TAU); g.fill(); }
+  g.fillStyle = 'rgba(255,120,140,.45)'; for (const ex of [-0.22, 0.22]) { g.beginPath(); g.ellipse(ex * s, s * 0.03, s * 0.05, s * 0.03, 0, 0, TAU); g.fill(); }
+  g.fillStyle = '#5a1f2a'; g.beginPath(); g.ellipse(0, s * 0.07, s * 0.04, s * 0.05, 0, 0, TAU); g.fill();
+  g.fillStyle = '#e9e9ee'; g.fillRect(s * 0.12, -s * 0.38, s * 0.14, s * 0.05);
+  g.restore();
+}
+function traitPill(g: Ctx, x: number, y: number, w: number, rot: number, u: number) {
+  g.save(); g.translate(x, y); g.rotate(rot);
+  const h = 30 * u;
+  shadowed(g, 6, 2, 'rgba(0,0,0,.25)', () => { g.fillStyle = '#fff4d6'; rr(g, 0, -h / 2, w, h, h / 2); g.fill(); });
+  g.strokeStyle = '#3b2a10'; g.lineWidth = 1.5 * u; g.beginPath(); g.arc(h * 0.55, 0, h * 0.22, 0, TAU); g.stroke();
+  g.fillStyle = '#2b2116'; rr(g, h, -4 * u, w - h * 1.4, 8 * u, 4 * u); g.fill();
+  g.restore();
+}
+const TRAITS: FrameSet = {
+  id: 'traits', name: '성격 카드', accent: 0x7fe0e0,
+  looks: [{
+    face: true, grade: 'soft', onApply: () => { chibiPose = Math.floor(Math.random() * 5); },
+    back: () => {},
+    front(g, W, H, _t, p) {
+      const u = unit(W, H);
+      // info card
+      shadowed(g, 8, 3, 'rgba(0,0,0,.25)', () => { g.fillStyle = '#fff8ea'; rr(g, 14 * u, 60 * u, 170 * u, 130 * u, 26 * u); g.fill(); });
+      g.fillStyle = '#f0a020'; rr(g, 60 * u, 68 * u, 80 * u, 16 * u, 8 * u); g.fill(); rr(g, 24 * u, 96 * u, 54 * u, 14 * u, 7 * u); g.fill(); rr(g, 24 * u, 118 * u, 40 * u, 14 * u, 7 * u); g.fill();
+      lines(g, 86 * u, 98 * u, 86 * u, 4, 9 * u, '#3b2a10', 3 * u);
+      g.fillStyle = '#fbe3b8'; rr(g, 24 * u, 150 * u, 150 * u, 32 * u, 14 * u); g.fill();
+      lines(g, 34 * u, 158 * u, 128 * u, 2, 9 * u, '#7a5a20', 3 * u);
+      // pills fanning out from the head
+      const o = { x: p.face.x + p.r * 0.6, y: p.top.y };
+      for (let i = 0; i < 7; i++) {
+        const a = -1.35 + i * 0.32;
+        const d = p.r * 1.4 + i * 4 * u;
+        traitPill(g, o.x + Math.cos(a) * d, o.y + Math.sin(a) * d + p.r * 0.6, (110 + (i % 3) * 30) * u, a * 0.9, u);
+      }
+      for (const [x, y, s] of [[0.15, 0.3, 14], [0.1, 0.38, 10], [0.88, 0.22, 12], [0.9, 0.75, 30], [0.75, 0.88, 40], [0.22, 0.86, 10]] as number[][]) star3d(g, W * x, H * y, s * u, 0.1, '#7fe0e0', '#3aa8a8');
+      chibi(g, W * 0.2, H * 0.78, 80 * u, chibiPose, personColors);
+      for (let i = 0; i < 4; i++) { g.save(); g.translate(W * 0.08 + i * 14 * u, H * 0.9 + (i % 2) * 16 * u); starSticker(g, i, '#ffd23d', (7 + i * 2) * u); g.restore(); }
+    },
+    sticker: (g, kind, seed) => (kind === 'heart' ? heartSticker(g, '#7fe0e0', 24) : star3d(g, 0, 0, 14, seed % 1, '#7fe0e0', '#3aa8a8')),
+  }],
+};
+
+// ---- 6. photo long-press menu: your photo as a card over a dark blurred screen
+const PHOTOMENU: FrameSet = {
+  id: 'photoMenu', name: '사진 메뉴', accent: 0x9a9aa2,
+  looks: [{
+    static: true, mode: 5,
+    panels: (W, H) => [blurAround(W, H)],
+    back(g, W, H) {
+      const u = unit(W, H);
+      g.fillStyle = 'rgba(20,20,24,.55)'; g.fillRect(0, 0, W, H);
+      const c = { x: 40 * u, y: 70 * u, w: W - 80 * u, h: H * 0.44 };
+      hole(g, () => { rr(g, c.x, c.y, c.w, c.h, 16 * u); g.fill(); });
+    },
+    front(g, W, H) {
+      const u = unit(W, H);
+      const c = { x: 40 * u, y: 70 * u, w: W - 80 * u, h: H * 0.44 };
+      const m = { x: W * 0.3, y: c.y + c.h + 16 * u, w: W * 0.62, rows: 7, rh: 40 * u };
+      g.fillStyle = 'rgba(44,44,48,.95)'; rr(g, m.x, m.y, m.w, m.rows * m.rh, 14 * u); g.fill();
+      for (let i = 0; i < m.rows; i++) {
+        const y = m.y + i * m.rh;
+        if (i) { g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(m.x, y, m.w, 1); }
+        const red = i === m.rows - 1;
+        g.fillStyle = red ? '#ff453a' : '#f2f2f7'; rr(g, m.x + 14 * u, y + m.rh / 2 - 4 * u, m.w * (0.3 + (i % 3) * 0.1), 8 * u, 4 * u); g.fill();
+        g.strokeStyle = red ? '#ff453a' : '#f2f2f7'; g.lineWidth = 1.6 * u; rr(g, m.x + m.w - 34 * u, y + m.rh / 2 - 8 * u, 16 * u, 16 * u, 3 * u); g.stroke();
+      }
+      g.fillStyle = 'rgba(255,255,255,.8)'; rr(g, 12 * u, H * 0.3, 4 * u, H * 0.32, 2 * u); g.fill();
+    },
+    sticker: simpleSticker('#ffffff'),
+  }],
+};
+
+// ---- 7. music widget with a cable, white line-art headphones on your head, dotted doodles
+function dotPath(g: Ctx, pts: Pt[], gap: number, r: number) {
+  g.fillStyle = 'rgba(255,255,255,.9)';
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = pts[i], b = pts[i + 1], d = Math.hypot(b.x - a.x, b.y - a.y);
+    for (let k = 0; k < d; k += gap) { g.beginPath(); g.arc(a.x + ((b.x - a.x) * k) / d, a.y + ((b.y - a.y) * k) / d, r, 0, TAU); g.fill(); }
+  }
+}
+const WIDGET: FrameSet = {
+  id: 'widget', name: '뮤직 위젯', accent: 0x222222,
+  looks: [{
+    face: true, body: true, grade: 'soft',
+    back: () => {},
+    front(g, W, H, _t, p) {
+      const u = unit(W, H);
+      const wx = W - 140 * u, wy = 60 * u, ws = 126 * u;
+      // cable from the widget down past you
+      g.strokeStyle = '#ffffff'; g.lineWidth = 3 * u; g.lineCap = 'round';
+      g.beginPath(); g.moveTo(wx + ws / 2, wy + ws); g.bezierCurveTo(wx + ws / 2, H * 0.5, W * 0.85, H * 0.7, p.chest.x + p.r, H - 30 * u); g.stroke();
+      shadowed(g, 8, 3, 'rgba(0,0,0,.35)', () => { g.fillStyle = '#1c1c1e'; rr(g, wx, wy, ws, ws, 18 * u); g.fill(); });
+      g.strokeStyle = '#ffffff'; g.lineWidth = 2 * u; rr(g, wx, wy, ws, ws, 18 * u); g.stroke();
+      lines(g, wx + 14 * u, wy + 34 * u, ws - 30 * u, 2, 16 * u, '#f2f2f7', 7 * u);
+      playerIcons(g, wx + ws / 2, wy + ws - 26 * u, 5 * u, '#f2f2f7');
+      // line-art headphones
+      const L = onFace(p, -1.0, 0.05), R = onFace(p, 1.0, 0.05), top = onFace(p, 0, -1.6);
+      g.save(); g.strokeStyle = '#ffffff'; g.lineWidth = p.r * 0.08; g.shadowColor = 'rgba(0,0,0,.25)'; g.shadowBlur = 3;
+      g.beginPath(); g.moveTo(L.x, L.y - p.r * 0.3); g.quadraticCurveTo(top.x, top.y - p.r * 0.4, R.x, R.y - p.r * 0.3); g.stroke();
+      for (const c of [L, R]) { g.save(); g.translate(c.x, c.y); g.rotate(p.tilt); g.fillStyle = '#ffffff'; g.beginPath(); g.ellipse(0, 0, p.r * 0.2, p.r * 0.32, 0, 0, TAU); g.fill(); g.strokeStyle = '#222'; g.lineWidth = 1.2; g.stroke(); g.restore(); }
+      g.restore();
+      // dotted doodles beside the head
+      const d1 = [onFace(p, -2.6, -0.8), onFace(p, -1.8, -1.3), onFace(p, -1.5, -0.4), onFace(p, -2.4, 0.2), onFace(p, -2.0, 0.6)];
+      const d2 = [onFace(p, 1.8, -0.2), onFace(p, 2.6, -0.9), onFace(p, 3.0, 0.1), onFace(p, 2.2, 0.5)];
+      dotPath(g, d1, 4 * u, 1.3 * u); dotPath(g, d2, 4 * u, 1.3 * u);
+      for (const [x, y, s] of [[0.15, 0.1, 30], [0.27, 0.06, 18], [0.24, 0.16, 14]] as number[][]) { g.save(); g.translate(W * x, H * y + 40 * u); starSticker(g, 0, '#ffffff', s * u); g.restore(); }
+      const fx = 22 * u, fy = H * 0.62, fs = 120 * u;
+      g.strokeStyle = '#ffffff'; g.lineWidth = 3 * u; g.strokeRect(fx, fy, fs, fs * 1.1);
+      star3d(g, fx + 40 * u, fy, 18 * u, 0, '#e8e8ea', '#a0a0a8');
+      for (const [x, y, s] of [[fx + fs + 10 * u, fy + 30 * u, 12], [fx + fs - 10 * u, fy + fs * 1.1 - 6 * u, 22], [fx + fs + 18 * u, fy + fs * 1.1 + 8 * u, 10]]) { g.save(); g.translate(x, y); starSticker(g, 0, '#ffffff', s * u); g.restore(); }
+    },
+    sticker: simpleSticker('#ffffff'),
+  }],
+};
+
+// ---- 8. compact digital camera: you pop out of its screen, the scene behind fades
+function camRect(W: number, H: number) {
+  const w = W * 0.9, h = w * 0.62;
+  return { x: (W - w) / 2, y: H * 0.42, w, h };
+}
+function butterfly(g: Ctx, x: number, y: number, s: number, rot: number) {
+  g.save(); g.translate(x, y); g.rotate(rot);
+  const gr = g.createLinearGradient(-s, -s, s, s); gr.addColorStop(0, '#b8e070'); gr.addColorStop(1, '#3f7a28');
+  g.fillStyle = gr;
+  g.beginPath(); g.ellipse(-s * 0.45, -s * 0.2, s * 0.5, s * 0.32, -0.5, 0, TAU); g.ellipse(s * 0.45, -s * 0.2, s * 0.5, s * 0.32, 0.5, 0, TAU); g.fill();
+  g.beginPath(); g.ellipse(-s * 0.3, s * 0.25, s * 0.3, s * 0.22, 0.4, 0, TAU); g.ellipse(s * 0.3, s * 0.25, s * 0.3, s * 0.22, -0.4, 0, TAU); g.fill();
+  g.fillStyle = '#2a3a1a'; g.fillRect(-s * 0.04, -s * 0.4, s * 0.08, s * 0.8);
+  g.restore();
+}
+function gingham(g: Ctx, x: number, y: number, s: number) {
+  g.save(); g.translate(x, y); g.rotate(-0.3);
+  const loop = (dir: number) => { g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(dir * s, -s * 0.8, dir * s * 1.2, s * 0.4, 0, 0); g.fill(); };
+  const pat = g.createPattern((() => { const c = document.createElement('canvas'); c.width = c.height = 8; const q = c.getContext('2d')!; q.fillStyle = '#f4f8ec'; q.fillRect(0, 0, 8, 8); q.fillStyle = 'rgba(60,110,40,.55)'; q.fillRect(0, 0, 4, 8); q.fillRect(0, 0, 8, 4); return c; })(), 'repeat')!;
+  g.fillStyle = pat; loop(-1); loop(1);
+  g.beginPath(); g.moveTo(-s * 0.1, 0); g.lineTo(-s * 0.5, s * 1.1); g.lineTo(-s * 0.2, s * 1.0); g.lineTo(0, s * 0.1); g.lineTo(s * 0.3, s * 1.1); g.lineTo(s * 0.55, s); g.lineTo(s * 0.1, 0); g.fill();
+  g.fillStyle = '#4f7a30'; g.beginPath(); g.arc(0, 0, s * 0.16, 0, TAU); g.fill();
+  g.restore();
+}
+const DIGICAM: FrameSet = {
+  id: 'digicam', name: '디카 화면', accent: 0xc0c4cc,
+  looks: [{
+    static: true, grade: 'milk', popOut: true,
+    back(g, W, H) {
+      const u = unit(W, H);
+      g.fillStyle = 'rgba(255,255,255,.55)'; g.fillRect(0, 0, W, H);
+      const c = camRect(W, H);
+      shadowed(g, 18, 8, 'rgba(0,0,0,.35)', () => {
+        const gr = g.createLinearGradient(c.x, c.y, c.x, c.y + c.h); gr.addColorStop(0, '#f4f5f7'); gr.addColorStop(0.5, '#c9ccd2'); gr.addColorStop(1, '#e6e8ec');
+        g.fillStyle = gr; rr(g, c.x, c.y, c.w, c.h, 18 * u); g.fill();
+      });
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 2; rr(g, c.x + 3, c.y + 3, c.w - 6, c.h - 6, 16 * u); g.stroke();
+      const sw = c.w * 0.6, sh = c.h * 0.74, sx = c.x + c.w * 0.06, sy = c.y + c.h * 0.13;
+      g.fillStyle = '#1a1a1c'; rr(g, sx - 6 * u, sy - 6 * u, sw + 12 * u, sh + 12 * u, 8 * u); g.fill();
+      hole(g, () => g.fillRect(sx, sy, sw, sh));
+      const bx = c.x + c.w * 0.72;
+      g.fillStyle = '#b8bcc4'; rr(g, bx, sy, 22 * u, 60 * u, 6 * u); g.fill();
+      g.fillStyle = '#e8eaee'; rr(g, bx + 4 * u, sy + 8 * u, 14 * u, 22 * u, 4 * u); g.fill();
+      const dial = { x: c.x + c.w * 0.86, y: sy + 24 * u };
+      g.fillStyle = '#d9dce2'; g.beginPath(); g.arc(dial.x, dial.y, 26 * u, 0, TAU); g.fill(); g.strokeStyle = '#9aa0a8'; g.stroke();
+      for (let i = 0; i < 12; i++) { const a = (i / 12) * TAU; g.fillStyle = '#7a8088'; g.fillRect(dial.x + Math.cos(a) * 20 * u - 1, dial.y + Math.sin(a) * 20 * u - 1, 2, 2); }
+      for (let i = 0; i < 6; i++) { g.fillStyle = '#3a3a3e'; g.beginPath(); g.arc(c.x + c.w * 0.82 + (i % 3) * 8 * u, sy + 70 * u + Math.floor(i / 3) * 8 * u, 2 * u, 0, TAU); g.fill(); }
+      const pad = { x: c.x + c.w * 0.85, y: c.y + c.h * 0.66 };
+      g.fillStyle = '#c4c8ce'; g.beginPath(); g.arc(pad.x, pad.y, 30 * u, 0, TAU); g.fill();
+      g.fillStyle = '#eef0f3'; g.beginPath(); g.arc(pad.x, pad.y, 13 * u, 0, TAU); g.fill();
+      g.fillStyle = '#d04040'; rr(g, bx, c.y + c.h * 0.6, 16 * u, 10 * u, 3 * u); g.fill();
+    },
+    front(g, W, H) {
+      const u = unit(W, H);
+      const c = camRect(W, H);
+      gingham(g, c.x + c.w * 0.78, c.y - 6 * u, 34 * u);
+      butterfly(g, W * 0.78, H * 0.18, 28 * u, 0.3);
+      butterfly(g, W * 0.5, H * 0.26, 22 * u, -0.5);
+      g.strokeStyle = '#ffffff'; g.lineWidth = 2 * u; g.beginPath(); g.moveTo(c.x + 40 * u, c.y + c.h + 10 * u); g.quadraticCurveTo(c.x + 50 * u, c.y + c.h + 40 * u, c.x + 80 * u, c.y + c.h + 46 * u); g.stroke();
+      g.beginPath(); g.moveTo(c.x + 70 * u, c.y + c.h + 38 * u); g.lineTo(c.x + 80 * u, c.y + c.h + 46 * u); g.lineTo(c.x + 70 * u, c.y + c.h + 52 * u); g.stroke();
+    },
+    sticker: (g, kind, seed) => (kind === 'heart' ? heartSticker(g, '#9fd070', 24) : butterfly(g, 0, 0, 16, seed % 1)),
+  }],
+};
+
+// ---- 9. chat long-press: reaction bar, your photo as the message, action menu
+function reactIcons(g: Ctx, x: number, y: number, s: number) {
+  const gap = s * 1.45;
+  // lips
+  g.fillStyle = '#e0202a'; g.beginPath(); g.ellipse(x, y, s * 0.5, s * 0.28, 0, 0, TAU); g.fill(); g.fillStyle = '#8a0f15'; g.fillRect(x - s * 0.4, y - 1, s * 0.8, 2);
+  // cloud
+  let cx = x + gap; g.fillStyle = '#ffffff'; g.strokeStyle = '#333'; g.lineWidth = 1.3;
+  g.beginPath(); for (let i = 0; i < 6; i++) { const a = (i / 6) * TAU; g.moveTo(cx + Math.cos(a) * s * 0.3 + s * 0.18, cy(a)); g.arc(cx + Math.cos(a) * s * 0.3, y + Math.sin(a) * s * 0.2, s * 0.18, 0, TAU); } g.fill(); g.stroke();
+  function cy(a: number) { return y + Math.sin(a) * s * 0.2; }
+  // 8-ball
+  cx += gap; g.fillStyle = '#111'; g.beginPath(); g.arc(cx, y, s * 0.45, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.arc(cx, y, s * 0.2, 0, TAU); g.fill();
+  // cherries
+  cx += gap; g.strokeStyle = '#3a7a20'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - s * 0.2, y + s * 0.1); g.quadraticCurveTo(cx, y - s * 0.5, cx + s * 0.1, y - s * 0.45); g.moveTo(cx + s * 0.2, y + s * 0.1); g.quadraticCurveTo(cx + s * 0.1, y - s * 0.3, cx + s * 0.1, y - s * 0.45); g.stroke();
+  g.fillStyle = '#d0102a'; g.beginPath(); g.arc(cx - s * 0.2, y + s * 0.2, s * 0.2, 0, TAU); g.arc(cx + s * 0.2, y + s * 0.2, s * 0.2, 0, TAU); g.fill();
+  // clapper
+  cx += gap; g.fillStyle = '#1a1a1a'; g.fillRect(cx - s * 0.4, y - s * 0.15, s * 0.8, s * 0.5); g.fillStyle = '#fff'; for (let i = 0; i < 4; i++) g.fillRect(cx - s * 0.4 + i * s * 0.22, y - s * 0.35, s * 0.1, s * 0.16);
+  // envelope
+  cx += gap; g.fillStyle = '#f4f4f6'; g.fillRect(cx - s * 0.42, y - s * 0.28, s * 0.84, s * 0.56); g.strokeStyle = '#aaa'; g.beginPath(); g.moveTo(cx - s * 0.42, y - s * 0.28); g.lineTo(cx, y + s * 0.05); g.lineTo(cx + s * 0.42, y - s * 0.28); g.stroke();
+  // plus
+  cx += gap; g.strokeStyle = '#999'; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - s * 0.3, y); g.lineTo(cx + s * 0.3, y); g.moveTo(cx, y - s * 0.3); g.lineTo(cx, y + s * 0.3); g.stroke();
+}
+const CHAT: FrameSet = {
+  id: 'chatReact', name: '메시지 반응', accent: 0xff3b6b,
+  looks: [{
+    static: true, grade: 'milk',
+    panels: (W, H) => [blurAround(W, H)],
+    back(g, W, H) {
+      const u = unit(W, H);
+      g.fillStyle = 'rgba(244,244,246,.82)'; g.fillRect(0, 0, W, H);
+      const b = { x: W * 0.48, y: H * 0.28, w: W * 0.47, h: H * 0.34 };
+      hole(g, () => { rr(g, b.x, b.y, b.w, b.h, 22 * u); g.fill(); });
+    },
+    front(g, W, H) {
+      const u = unit(W, H);
+      const b = { x: W * 0.48, y: H * 0.28, w: W * 0.47, h: H * 0.34 };
+      shadowed(g, 10, 2, 'rgba(0,0,0,.15)', () => { g.fillStyle = '#ffffff'; rr(g, 16 * u, b.y - 120 * u, W - 32 * u, 76 * u, 38 * u); g.fill(); });
+      g.fillStyle = '#b0b0b6'; rr(g, W / 2 - 60 * u, b.y - 108 * u, 120 * u, 6 * u, 3 * u); g.fill();
+      reactIcons(g, 44 * u, b.y - 72 * u, 34 * u);
+      const m = { x: b.x, y: b.y + b.h + 14 * u, w: b.w, rh: 44 * u };
+      shadowed(g, 10, 2, 'rgba(0,0,0,.12)', () => { g.fillStyle = '#ffffff'; rr(g, m.x, m.y, m.w, m.rh * 5, 16 * u); g.fill(); });
+      for (let i = 0; i < 5; i++) {
+        const y = m.y + i * m.rh;
+        if (i) { g.fillStyle = '#e6e6ea'; g.fillRect(m.x, y, m.w, 1); }
+        const red = i === 4;
+        g.fillStyle = i === 0 ? '#9a9aa0' : red ? '#e0245e' : '#111'; rr(g, m.x + 14 * u, y + m.rh / 2 - 4 * u, m.w * (i === 0 ? 0.2 : 0.38), 8 * u, 4 * u); g.fill();
+        if (i) { g.strokeStyle = red ? '#e0245e' : '#111'; g.lineWidth = 1.8 * u; g.beginPath(); g.arc(m.x + m.w - 24 * u, y + m.rh / 2, 7 * u, 0, TAU); g.stroke(); }
+      }
+    },
+    sticker: (g, kind, seed) => (kind === 'heart' ? heartSticker(g, '#e0202a', 26) : reactIcons(g, 0, 0, 0 * seed + 10)),
+  }],
+};
+
+// ---- 10. photo app "for you": a big rounded memory card
+const FORYOU: FrameSet = {
+  id: 'forYou', name: '추억 카드', accent: 0x2f8bff,
+  looks: [{
+    static: true, grade: 'milk',
+    back(g, W, H) {
+      const u = unit(W, H);
+      g.fillStyle = '#ffffff'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#111'; rr(g, 18 * u, 40 * u, W * 0.45, 30 * u, 6 * u); g.fill();
+      g.fillStyle = '#e4e4e8'; g.fillRect(18 * u, 90 * u, W - 36 * u, 1);
+      g.fillStyle = '#111'; rr(g, 18 * u, 108 * u, W * 0.36, 20 * u, 5 * u); g.fill();
+      g.fillStyle = '#2f7bd8'; rr(g, W - 80 * u, 112 * u, 62 * u, 12 * u, 6 * u); g.fill();
+      const c = { x: W * 0.11, y: 150 * u, w: W * 0.78, h: Math.min(W * 0.78 * 1.05, H - 300 * u) };
+      for (const sx of [-1, 1]) { const gr = g.createLinearGradient(0, c.y, 0, c.y + c.h); gr.addColorStop(0, '#efe6e0'); gr.addColorStop(1, '#d9d4d0'); g.fillStyle = gr; rr(g, sx < 0 ? -W * 0.1 : W * 0.93, c.y + 8 * u, W * 0.16, c.h - 16 * u, 18 * u); g.fill(); }
+      shadowed(g, 14, 4, 'rgba(0,0,0,.18)', () => { g.fillStyle = '#ddd'; rr(g, c.x, c.y, c.w, c.h, 22 * u); g.fill(); });
+      hole(g, () => { rr(g, c.x, c.y, c.w, c.h, 22 * u); g.fill(); });
+      g.fillStyle = '#f7f7f9'; g.fillRect(0, H - 86 * u, W, 86 * u); g.fillStyle = '#e4e4e8'; g.fillRect(0, H - 86 * u, W, 1);
+      for (let i = 0; i < 4; i++) { const x = W * (0.12 + i * 0.25); g.fillStyle = i === 1 ? '#2f7bd8' : '#9a9aa2'; rr(g, x - 12 * u, H - 72 * u, 24 * u, 22 * u, 5 * u); g.fill(); rr(g, x - 18 * u, H - 44 * u, 36 * u, 6 * u, 3 * u); g.fill(); }
+      g.fillStyle = '#111'; rr(g, W / 2 - 66 * u, H - 12 * u, 132 * u, 5 * u, 3 * u); g.fill();
+    },
+    sticker: simpleSticker('#2f7bd8'),
+  }],
+};
+
+// ---- 11. cream star bands, diagonal-line photo texture, cute stickers
+const CUTESTAR: FrameSet = {
+  id: 'cuteStar', name: '크림 스타', accent: 0xf6e7a8,
+  looks: [{
+    static: true, grade: 'milk',
+    back(g, W, H) {
+      const u = unit(W, H);
+      const band = (y: number, h: number) => {
+        g.fillStyle = '#fbf3d0'; g.fillRect(0, y, W, h);
+        for (let yy = y + 18 * u; yy < y + h; yy += 40 * u) for (let xx = ((yy / (40 * u)) % 2) * 26 * u + 14 * u; xx < W; xx += 52 * u) { g.save(); g.translate(xx, yy); starSticker(g, 0, '#e8d9a0', 9 * u); g.restore(); }
+      };
+      band(0, H * 0.13); band(H * 0.87, H * 0.13);
+      g.save(); g.beginPath(); g.rect(0, H * 0.13, W, H * 0.74); g.clip();
+      g.strokeStyle = 'rgba(255,255,255,.14)'; g.lineWidth = 1.2;
+      for (let d = -H; d < W + H; d += 5) { g.beginPath(); g.moveTo(d, H * 0.13); g.lineTo(d - H, H * 0.13 + H); g.stroke(); }
+      g.restore();
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(0, H * 0.5 - 1, W, 2);
+    },
+    front(g, W, H) {
+      const u = unit(W, H);
+      for (const [x, y, s] of [[0.28, 0.2, 22], [0.93, 0.36, 14], [0.36, 0.48, 18], [0.16, 0.76, 14], [0.7, 0.8, 16], [0.92, 0.7, 18]] as number[][]) { g.save(); g.translate(W * x, H * y); starSticker(g, 0, '#ffffff', s * u); g.restore(); }
+      // heart frame (empty) and paw square
+      g.save(); g.translate(W * 0.17, H * 0.53); heartPath(g, 0, 0, 120 * u); g.fillStyle = 'rgba(255,248,214,.85)'; g.fill(); g.strokeStyle = '#ffffff'; g.lineWidth = 6 * u; g.stroke();
+      g.strokeStyle = '#f3e6a0'; g.lineWidth = 2 * u; heartPath(g, 0, 0, 104 * u); g.stroke(); starSticker(g, 0, '#f7d76a', 14 * u); g.restore();
+      g.fillStyle = '#fff6c4'; rr(g, W * 0.1, H * 0.44, 60 * u, 24 * u, 10 * u); g.fill(); g.fillStyle = '#e0c860'; rr(g, W * 0.1 + 10 * u, H * 0.44 + 9 * u, 40 * u, 6 * u, 3 * u); g.fill();
+      const px = W - 120 * u, py = H * 0.82;
+      g.fillStyle = '#ffe66d'; g.fillRect(px, py, 56 * u, 56 * u);
+      halftoneDots(g, px, py, 56 * u, 56 * u, 'rgba(200,160,40,.3)', 6 * u);
+      g.fillStyle = '#6a4a2a';
+      for (const [x, y] of [[px + 18 * u, py + 20 * u], [px + 38 * u, py + 40 * u]]) { g.beginPath(); g.ellipse(x, y + 4 * u, 6 * u, 5 * u, 0, 0, TAU); g.fill(); for (let k = 0; k < 3; k++) { g.beginPath(); g.arc(x - 6 * u + k * 6 * u, y - 4 * u, 2.4 * u, 0, TAU); g.fill(); } }
+      g.fillStyle = '#ffffff'; g.strokeStyle = '#e8e8e8'; rr(g, W - 70 * u, 14 * u, 56 * u, 56 * u, 6 * u); g.fill(); g.stroke();
+      sparkle(g, W - 42 * u, 42 * u, 12 * u, '#e8c860');
+      g.fillStyle = 'rgba(255,255,255,.9)'; rr(g, 30 * u, H - 64 * u, 150 * u, 34 * u, 8 * u); g.fill();
+      g.strokeStyle = '#999'; g.lineWidth = 1.5 * u; g.beginPath(); g.moveTo(40 * u, H - 47 * u); g.lineTo(64 * u, H - 47 * u); g.stroke();
+      for (const x of [38, 66]) { g.beginPath(); g.arc(x * u, H - 50 * u, 3 * u, 0, TAU); g.arc(x * u, H - 44 * u, 3 * u, 0, TAU); g.stroke(); }
+      lines(g, 76 * u, H - 51 * u, 90 * u, 1, 8, '#9a9aa0', 6 * u);
+    },
+    sticker: simpleSticker('#f7d76a'),
+  }],
+};
+
+// ---- 12. life-sim build screen: pie menu pills around you, toolbar, needs panel
+function piePill(g: Ctx, x: number, y: number, w: number, u: number, icon: string) {
+  const h = 28 * u;
+  const gr = g.createLinearGradient(0, y - h / 2, 0, y + h / 2); gr.addColorStop(0, '#ffffff'); gr.addColorStop(1, '#d6e2f0');
+  shadowed(g, 5, 2, 'rgba(0,30,80,.35)', () => { g.fillStyle = gr; rr(g, x, y - h / 2, w, h, h / 2); g.fill(); });
+  g.strokeStyle = 'rgba(120,150,190,.8)'; g.lineWidth = 1; g.stroke();
+  g.fillStyle = icon; g.beginPath(); g.arc(x + h * 0.55, y, h * 0.32, 0, TAU); g.fill();
+  g.fillStyle = '#23406e'; rr(g, x + h, y - 3.5 * u, w - h * 1.4, 7 * u, 3.5 * u); g.fill();
+}
+const GAME_E: Frame = {
+  face: true, body: true, grade: 'soft',
+  back: () => {},
+  front(g, W, H, t, p) {
+    const u = unit(W, H);
+    gem(g, p.top.x, p.top.y - p.r * 0.7 + bob(t, 2, 4), p.r * 0.5, t, GREEN, '#7dff4a');
+    const icons = ['#ff7fb6', '#ffd23d', '#7dff4a', '#3de7ff', '#ff8a3d', '#b07cff', '#ff5b5b', '#7fc4ff'];
+    for (let i = 0; i < 8; i++) {
+      const side = i % 2 ? 1 : -1, row = Math.floor(i / 2);
+      const w = (120 + (i % 3) * 18) * u;
+      const x = side < 0 ? Math.max(6 * u, p.face.x - p.r * 1.3 - w - row * 6 * u) : Math.min(W - w - 6 * u, p.face.x + p.r * 1.3 + row * 6 * u);
+      piePill(g, x, p.face.y - p.r * 0.6 + row * 42 * u, w, u, icons[i]);
+    }
+    // toolbar
+    for (let i = 0; i < 3; i++) { const x = W - 130 * u + i * 40 * u, y = 34 * u; const gr = g.createRadialGradient(x - 5 * u, y - 5 * u, 2, x, y, 18 * u); gr.addColorStop(0, '#e8eef8'); gr.addColorStop(1, '#8aa0c0'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, 17 * u, 0, TAU); g.fill(); g.fillStyle = '#ffffff'; g.fillRect(x - 6 * u, y - 6 * u, 12 * u, 12 * u); }
+    // needs panel
+    const nx = W - 200 * u, ny = H - 170 * u;
+    shadowed(g, 6, 2, 'rgba(0,0,0,.25)', () => { g.fillStyle = 'rgba(245,248,252,.95)'; rr(g, nx, ny, 190 * u, 120 * u, 8 * u); g.fill(); });
+    for (let i = 0; i < 6; i++) {
+      const x = nx + 8 * u + (i % 2) * 92 * u, y = ny + 10 * u + Math.floor(i / 2) * 36 * u;
+      g.fillStyle = '#5fa04a'; g.beginPath(); g.arc(x + 9 * u, y + 14 * u, 9 * u, 0, TAU); g.fill();
+      g.fillStyle = '#d8e0ea'; rr(g, x + 22 * u, y + 9 * u, 60 * u, 10 * u, 5 * u); g.fill();
+      g.fillStyle = '#62c04a'; rr(g, x + 22 * u, y + 9 * u, 60 * u * [0.8, 0.55, 0.9, 0.7, 0.6, 0.85][i], 10 * u, 5 * u); g.fill();
+    }
+    // play controls and a little empty portrait slot
+    g.fillStyle = 'rgba(40,60,90,.85)'; rr(g, W / 2 - 60 * u, H - 40 * u, 120 * u, 26 * u, 13 * u); g.fill();
+    playerIcons(g, W / 2, H - 27 * u, 4 * u, '#9fe870');
+    g.fillStyle = 'rgba(245,248,252,.9)'; rr(g, 10 * u, H - 120 * u, 70 * u, 80 * u, 6 * u); g.fill();
+    g.fillStyle = '#b8c4d4'; g.beginPath(); g.arc(45 * u, H - 92 * u, 14 * u, 0, TAU); g.fill(); g.beginPath(); g.ellipse(45 * u, H - 52 * u, 24 * u, 16 * u, 0, Math.PI, 0); g.fill();
+  },
+  sticker: gameSticker(GREEN),
+};
+
+// ---- 13. laptop desktop: windows, chat bubbles, calendar, dock; you in the middle window
+function bubbleBlank(g: Ctx, x: number, y: number, w: number, dark: boolean, u: number) {
+  const h = 34 * u;
+  g.fillStyle = dark ? '#2a2a2e' : '#3a8bff'; rr(g, x, y, w, h, h / 2); g.fill();
+  lines(g, x + 12 * u, y + 13 * u, w - 24 * u, 1, 8, 'rgba(255,255,255,.85)', 7 * u);
+}
+const MACDESK: FrameSet = {
+  id: 'laptop', name: '노트북 화면', accent: 0x3a8bff,
+  looks: [{
+    static: true, grade: 'soft',
+    back(g, W, H) {
+      const u = unit(W, H);
+      g.fillStyle = '#fbf6e6'; g.fillRect(0, 0, W, H);
+      for (const [x, y, c] of [[0.6, 0.1, '#c9a06a'], [0.3, 0.92, '#7ac08a'], [0.85, 0.55, '#c9a06a']] as [number, number, string][]) { g.save(); g.translate(W * x, H * y); starSticker(g, 0, c, 10 * u); g.restore(); }
+      for (const [x, y] of [[0.92, 0.06], [0.04, 0.28], [0.55, 0.78]]) folderIcon(g, W * x - 18 * u, H * y, 36 * u);
+      g.fillStyle = 'rgba(255,255,255,.9)'; g.fillRect(0, 0, W, 22 * u); lines(g, 30 * u, 8 * u, 120 * u, 1, 8, '#555', 5 * u);
+      // dark music window
+      g.fillStyle = '#121212'; rr(g, 6 * u, 40 * u, W * 0.62, H * 0.34, 10 * u); g.fill();
+      for (let i = 0; i < 5; i++) { g.fillStyle = ['#7a5cff', '#e8e8e8', '#ffd23d', '#ff5b5b', '#3a8bff'][i]; rr(g, 14 * u, 80 * u + i * 34 * u, 24 * u, 24 * u, 4 * u); g.fill(); }
+      for (let i = 0; i < 6; i++) { g.fillStyle = '#2a2a2a'; rr(g, 50 * u, 80 * u + i * 30 * u, W * 0.35, 22 * u, 4 * u); g.fill(); }
+      // middle window with you
+      const m = { x: W * 0.14, y: H * 0.2, w: W * 0.76, h: H * 0.36 };
+      shadowed(g, 14, 4, 'rgba(0,0,0,.3)', () => { g.fillStyle = '#f2f2f4'; rr(g, m.x, m.y - 26 * u, m.w, m.h + 26 * u, 10 * u); g.fill(); });
+      ['#ff5f57', '#febc2e', '#28c840'].forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.arc(m.x + 14 * u + i * 14 * u, m.y - 13 * u, 4.5 * u, 0, TAU); g.fill(); });
+      g.fillStyle = '#e2e2e6'; rr(g, m.x + m.w * 0.3, m.y - 20 * u, m.w * 0.45, 14 * u, 4 * u); g.fill();
+      hole(g, () => g.fillRect(m.x, m.y, m.w, m.h));
+      // calendar widget
+      const c = { x: -10 * u, y: H * 0.6, w: W * 0.5, h: H * 0.2 };
+      g.fillStyle = '#ffffff'; rr(g, c.x, c.y, c.w, c.h, 12 * u); g.fill();
+      for (let r = 0; r < 5; r++) for (let k = 0; k < 7; k++) { const x = c.x + 22 * u + k * (c.w - 30 * u) / 7, y = c.y + 26 * u + r * (c.h - 34 * u) / 5; g.fillStyle = r === 3 && k === 6 ? '#3a8bff' : '#cfcfd4'; g.beginPath(); g.arc(x, y, (r === 3 && k === 6 ? 8 : 3) * u, 0, TAU); g.fill(); }
+      // chat panel
+      const ch = { x: W * 0.56, y: H * 0.6, w: W * 0.46, h: H * 0.26 };
+      g.fillStyle = '#ffffff'; rr(g, ch.x, ch.y, ch.w, ch.h, 12 * u); g.fill();
+      for (let i = 0; i < 5; i++) { const me = i % 2 === 0; g.fillStyle = me ? '#3a8bff' : '#e9e9ee'; rr(g, me ? ch.x + ch.w * 0.4 : ch.x + 10 * u, ch.y + 14 * u + i * 30 * u, ch.w * 0.5, 22 * u, 11 * u); g.fill(); }
+      // color picker
+      g.fillStyle = '#ffffff'; rr(g, W * 0.7, 28 * u, W * 0.28, 90 * u, 10 * u); g.fill();
+      checkerBg(g, W * 0.72, 44 * u, W * 0.22, 12 * u, 4 * u);
+      ['#000', '#3a8bff', '#28c840', '#febc2e', '#ff5f57', '#b07cff'].forEach((col, i) => { g.fillStyle = col; g.beginPath(); g.arc(W * 0.74 + (i % 3) * 22 * u, 76 * u + Math.floor(i / 3) * 22 * u, 7 * u, 0, TAU); g.fill(); });
+      // dock
+      frost(g, W * 0.08, H - 62 * u, W * 0.84, 52 * u, 14 * u, 0.5);
+      const cols = [['#5ac8fa', '#007aff'], ['#ff9500', '#ff2d55'], ['#34c759', '#30d158'], ['#ffffff', '#d1d1d6'], ['#af52de', '#5856d6'], ['#ffcc00', '#ff9500'], ['#ff3b30', '#ff2d55']];
+      cols.forEach((c2, i) => appIcon(g, W * 0.11 + i * (W * 0.78 / 7), H - 56 * u, 38 * u, c2[0], c2[1]));
+    },
+    front(g, W, H) {
+      const u = unit(W, H);
+      bubbleBlank(g, W * 0.08, H * 0.24, W * 0.46, false, u);
+      bubbleBlank(g, W * 0.6, H * 0.3, W * 0.38, true, u);
+      bubbleBlank(g, W * 0.1, H * 0.42, W * 0.36, false, u);
+      bubbleBlank(g, W * 0.7, H * 0.5, W * 0.22, true, u);
+      g.fillStyle = '#ffffff'; rr(g, W * 0.5, H * 0.535, W * 0.36, 24 * u, 6 * u); g.fill();
+      lines(g, W * 0.52, H * 0.535 + 9 * u, W * 0.3, 1, 8, '#9a9aa0', 5 * u);
+    },
+    sticker: simpleSticker('#3a8bff'),
+  }],
+};
+
+// ---- 14. tablet home screen: map, music widget, notifications, photo cards, dock
+function mapCard(g: Ctx, x: number, y: number, w: number, h: number, u: number) {
+  g.save(); rr(g, x, y, w, h, 18 * u); g.clip();
+  g.fillStyle = '#efe9dc'; g.fillRect(x, y, w, h);
+  g.fillStyle = '#c8e6b0'; for (const [a, b, r] of [[0.2, 0.3, 40], [0.8, 0.2, 30], [0.6, 0.8, 46]]) { g.beginPath(); g.ellipse(x + w * a, y + h * b, r * u, r * 0.6 * u, 0.3, 0, TAU); g.fill(); }
+  g.strokeStyle = '#8fc6f0'; g.lineWidth = 26 * u; g.beginPath(); g.moveTo(x - 10, y + h * 0.6); g.bezierCurveTo(x + w * 0.3, y + h * 0.4, x + w * 0.5, y + h * 0.85, x + w + 10, y + h * 0.65); g.stroke();
+  g.strokeStyle = '#ffffff'; g.lineWidth = 4 * u;
+  for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(x + w * (i / 6), y); g.lineTo(x + w * ((i + 1.5) / 6), y + h); g.stroke(); }
+  for (let i = 0; i < 4; i++) { g.beginPath(); g.moveTo(x, y + h * (i / 4) + 20 * u); g.lineTo(x + w, y + h * (i / 4)); g.stroke(); }
+  for (const [a, b, c] of [[0.3, 0.25, '#f2a640'], [0.7, 0.5, '#5aa8ff'], [0.45, 0.72, '#5aa8ff']] as [number, number, string][]) { g.fillStyle = c; g.beginPath(); g.arc(x + w * a, y + h * b, 9 * u, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2; g.stroke(); }
+  g.restore();
+}
+function notif(g: Ctx, x: number, y: number, w: number, u: number, icon: string) {
+  g.fillStyle = 'rgba(12,12,14,.92)'; rr(g, x, y, w, 56 * u, 8 * u); g.fill();
+  g.fillStyle = icon; rr(g, x + 10 * u, y + 10 * u, 16 * u, 16 * u, 4 * u); g.fill();
+  lines(g, x + 34 * u, y + 14 * u, w - 50 * u, 3, 12 * u, '#e9e9ee', 5 * u);
+}
+const TABLET: FrameSet = {
+  id: 'tablet', name: '태블릿 홈', accent: 0xa6c07a,
+  looks: [{
+    static: true, grade: 'soft',
+    back(g, W, H) {
+      const u = unit(W, H);
+      g.fillStyle = '#b5c98f'; g.fillRect(0, 0, W, H);
+      g.strokeStyle = 'rgba(80,70,140,.5)'; g.lineWidth = 2 * u;
+      for (const [x, y] of [[0.08, 0.2], [0.9, 0.12], [0.12, 0.62], [0.88, 0.9]]) { for (let k = 0; k < 5; k++) { const a = (k / 5) * TAU; g.beginPath(); g.ellipse(W * x + Math.cos(a) * 7 * u, H * y + Math.sin(a) * 7 * u, 5 * u, 3 * u, a, 0, TAU); g.stroke(); } }
+      statusBar(g, W, u, '#1b1d22');
+      mapCard(g, W * 0.1, H * 0.12, W * 0.86, H * 0.5, u);
+      // music widget
+      frost(g, 10 * u, H * 0.18, W * 0.38, H * 0.36, 14 * u, 0.55);
+      const ag = g.createLinearGradient(0, H * 0.2, 0, H * 0.36); ag.addColorStop(0, '#dfe8f2'); ag.addColorStop(1, '#9fb8d4');
+      g.fillStyle = ag; rr(g, 20 * u, H * 0.2, W * 0.34, W * 0.34, 8 * u); g.fill();
+      lines(g, 22 * u, H * 0.2 + W * 0.34 + 10 * u, W * 0.3, 2, 12 * u, '#3a3a40', 5 * u);
+      g.fillStyle = '#3a3a40'; g.fillRect(22 * u, H * 0.48, W * 0.3, 2);
+      playerIcons(g, 10 * u + W * 0.19, H * 0.515, 4 * u, '#3a3a40');
+      // your card + one plain card
+      const c = { x: W * 0.36, y: H * 0.36, w: W * 0.5, h: H * 0.3 };
+      shadowed(g, 14, 4, 'rgba(0,0,0,.3)', () => { g.fillStyle = '#ffffff'; rr(g, c.x, c.y, c.w, c.h, 18 * u); g.fill(); });
+      hole(g, () => { rr(g, c.x, c.y, c.w, c.h, 18 * u); g.fill(); });
+      const pg = g.createLinearGradient(0, H * 0.2, 0, H * 0.34); pg.addColorStop(0, '#e9e1f2'); pg.addColorStop(1, '#c9d6e8');
+      shadowed(g, 10, 3, 'rgba(0,0,0,.25)', () => { g.fillStyle = pg; rr(g, W * 0.68, H * 0.2, W * 0.28, H * 0.15, 14 * u); g.fill(); });
+      // dock
+      frost(g, 10 * u, H - 72 * u, W - 20 * u, 60 * u, 18 * u, 0.4);
+      const cols = [['#e50914', '#8a0710'], ['#ffffff', '#e0e0e0'], ['#5865f2', '#4752c4'], ['#7fd0ff', '#3a8bff'], ['#58cc02', '#3a9a00'], ['#34c759', '#28a745'], ['#ffe066', '#ffd23d'], ['#111', '#333']];
+      cols.forEach((c2, i) => appIcon(g, 18 * u + i * ((W - 36 * u) / 8), H - 64 * u, 40 * u, c2[0], c2[1]));
+    },
+    front(g, W, H) {
+      const u = unit(W, H);
+      notif(g, W * 0.3, H * 0.07, W * 0.5, u, '#34c759');
+      notif(g, W * 0.52, H * 0.67, W * 0.44, u, '#ffcc00');
+    },
+    sticker: simpleSticker('#5a7a30'),
+  }],
+};
+GAME.looks.push(GAME_E);
+
+export const FRAME_SETS: FrameSet[] = [GAME, MUSIC, STARS, DESKTOP, PHONE, POSTER, MAGAZINE, NAILS, TREND, JELLYSET, SNS,
+  BUBBLES, COLLAGE, GLASSES, GRID9, TRAITS, PHOTOMENU, WIDGET, DIGICAM, CHAT, FORYOU, CUTESTAR, MACDESK, TABLET];

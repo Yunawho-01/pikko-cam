@@ -105,9 +105,9 @@ export class Stage {
         uCropC: { value: new THREE.Vector2(0.5, 0.5) },
         uCropS: { value: new THREE.Vector2(1, 1) },
         uPanels: { value: 0 },
-        uPRect: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
-        uPSrc: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
-        uPOpt: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+        uPRect: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) },
+        uPSrc: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) },
+        uPOpt: { value: Array.from({ length: 12 }, () => new THREE.Vector4()) },
       },
     });
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
@@ -148,8 +148,8 @@ export class Stage {
   private updatePanels(W: number, H: number) {
     const list = this.frame?.panels?.(W, H, this.person) ?? [];
     const u = this.u;
-    u.uPanels.value = Math.min(8, list.length);
-    list.slice(0, 8).forEach((p, i) => {
+    u.uPanels.value = Math.min(12, list.length);
+    list.slice(0, 12).forEach((p, i) => {
       // keep the source inside the camera view, so panels never show empty bars
       const s = { ...p.src };
       if (s.w > W) { s.h *= W / s.w; s.w = W; }
@@ -159,7 +159,7 @@ export class Stage {
       p = { ...p, src: s };
       u.uPRect.value[i].set(p.rect.x / W, p.rect.y / H, p.rect.w / W, p.rect.h / H);
       u.uPSrc.value[i].set(p.src.x / W, p.src.y / H, p.src.w / W, p.src.h / H);
-      u.uPOpt.value[i].set(p.tone ?? 0, p.cutout ? 1 : 0, p.alpha ?? 1, (p.inHoles ? 1 : 0) + (p.outline ? 2 : 0));
+      u.uPOpt.value[i].set(p.tone ?? 0, p.cutout ? 1 : 0, p.alpha ?? 1, (p.inHoles ? 1 : 0) + (p.outline ? 2 : 0) + (p.outsideHoles ? 4 : 0));
     });
   }
 
@@ -172,6 +172,11 @@ export class Stage {
       this.focus.y += (focus.y - this.focus.y) * k;
       this.focus.w += (focus.w - this.focus.w) * k;
     }
+    void mask; void mw; void mh;
+  }
+
+  /** Person cut-out mask (bytes, camera orientation). */
+  setMask(mask: Uint8Array | null, mw: number, mh: number) {
     if (mask) {
       if (!this.maskTex || this.maskTex.image.width !== mw || this.maskTex.image.height !== mh) {
         this.maskTex?.dispose();

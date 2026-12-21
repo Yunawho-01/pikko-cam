@@ -68,8 +68,10 @@ const GRADES: Record<string, Grade> = {
 
 /** which look of each frame set the app ships (set id -> look index); filled in from the user's picks */
 const CHOSEN: Record<string, number[]> = {
-  game: [0], music: [1], starPunch: [1], desktop: [3], phone: [0, 2, 3], poster: [0, 1],
+  game: [2, 4], music: [1], starPunch: [1], desktop: [3], phone: [0, 2, 3], poster: [0, 1],
   magazine: [0, 2], nails: [0, 1, 2, 3, 4], trend: [3], jelly: [3], sns: [1, 3],
+  bubbles: [0], collage: [0], glasses: [0], grid9: [0], traits: [0], photoMenu: [0], widget: [0],
+  digicam: [0], chatReact: [0], forYou: [0], cuteStar: [0], laptop: [0], tablet: [0],
 };
 
 function frameFilter(id: string, name: string, accent: number, f: Frame): FilterDef {
@@ -142,9 +144,9 @@ uniform vec2 uCropC;     // crop center in camera coords (0..1, top-left)
 uniform vec2 uCropS;     // crop span in camera coords
 // panels: extra views of the camera (face crops, duplicate cut-outs), drawn between the back layer and the person
 uniform int uPanels;
-uniform vec4 uPRect[8];  // destination on screen: x, y (top-left), w, h, 0..1
-uniform vec4 uPSrc[8];   // source region of the full view: x, y (top-left), w, h, 0..1
-uniform vec4 uPOpt[8];   // tone, cut-out, alpha, flags (1 = only inside holes of the back layer, 2 = sticker outline)
+uniform vec4 uPRect[12];  // destination on screen: x, y (top-left), w, h, 0..1
+uniform vec4 uPSrc[12];   // source region of the full view: x, y (top-left), w, h, 0..1
+uniform vec4 uPOpt[12];   // tone, cut-out, alpha, flags (1 = only inside holes of the back layer, 2 = sticker outline)
 uniform vec3 uOutCol;    // sticker outline color
 uniform float uOutW;     // outline width in px
 uniform float uOutPaper; // paper texture on the outline
@@ -160,7 +162,29 @@ vec2 camFull(vec2 uv) {
   if (uMirror > 0.5) p.x = 1.0 - p.x;
   return p;
 }
-vec3 camColor(vec2 cam) { return texture2D(uVideo, vec2(cam.x, 1.0 - cam.y)).rgb; }
+vec3 camRaw(vec2 cam) { return texture2D(uVideo, vec2(cam.x, 1.0 - cam.y)).rgb; }
+// base camera look: a little brighter, crisper, colors kept natural
+vec3 camColor(vec2 cam) {
+  vec3 c = camRaw(cam);
+  vec2 t = 1.0 / max(uVidRes, vec2(1.0));
+  vec3 blur = (camRaw(cam + vec2(t.x, 0.0)) + camRaw(cam - vec2(t.x, 0.0)) + camRaw(cam + vec2(0.0, t.y)) + camRaw(cam - vec2(0.0, t.y))) * 0.25;
+  c += (c - blur) * 0.55;                       // unsharp mask
+  c = clamp(c, 0.0, 1.0);
+  c = pow(c, vec3(0.9));                         // lift mid-tones
+  c = c * 1.03 + 0.012;                          // slightly brighter
+  float l = dot(c, vec3(0.299, 0.587, 0.114));
+  c = mix(vec3(l), c, 0.97);                     // keep color gentle
+  return clamp(c, 0.0, 1.0);
+}
+vec3 camBlur(vec2 cam) {
+  vec2 t = 14.0 / max(uVidRes, vec2(1.0));
+  vec3 a = vec3(0.0);
+  for (int i = 0; i < 8; i++) {
+    float an = float(i) * 0.7854;
+    a += camRaw(cam + vec2(cos(an), sin(an)) * t) + camRaw(cam + vec2(cos(an + 0.39), sin(an + 0.39)) * t * 0.5);
+  }
+  return a / 16.0;
+}
 float personAt(vec2 cam) { return texture2D(uMask, cam).r; }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -200,13 +224,14 @@ vec3 grade(vec2 uv, vec3 c) {
 
 // idol poster: pink-blue duotone with a fine halftone
 vec3 fPoster(vec2 uv, vec3 c) {
+  // soft pink-blue poster tone: mostly the real colors, a light duotone wash, fine halftone
   float l = luma(c);
-  vec3 o = mix(vec3(0.16, 0.24, 0.85), vec3(1.0, 0.78, 0.93), smoothstep(0.05, 0.85, l));
-  o = mix(o, mix(vec3(l), c, 1.2), 0.35);
-  vec2 g = fract(uv * gRes / 5.0) - 0.5;
-  float r = (1.0 - l) * 0.5;
-  o *= 1.0 - smoothstep(r, r - 0.1, length(g)) * 0.18;
-  return o;
+  vec3 tone = mix(vec3(0.36, 0.46, 0.92), vec3(1.0, 0.9, 0.95), smoothstep(0.05, 0.9, l));
+  vec3 o = mix(c, tone * (0.6 + 0.4 * l) + c * 0.4, 0.22);
+  vec2 g = fract(uv * gRes / 4.0) - 0.5;
+  float r = (1.0 - l) * 0.45;
+  o *= 1.0 - smoothstep(r, r - 0.1, length(g)) * 0.06;
+  return clamp(o, 0.0, 1.0);
 }
 
 // black & white magazine halftone
@@ -240,7 +265,7 @@ vec3 paperCol(vec2 uv) {
 vec3 duo(vec3 c, vec3 dark, vec3 light) {
   return mix(dark, light, smoothstep(0.05, 0.95, luma(c)));
 }
-vec3 panelTone(int tone, vec2 uv, vec3 c);
+vec3 panelTone(int tone, vec2 uv, vec2 pc);
 vec3 filtered(vec2 uv, vec3 c) {
   vec3 o = c;
   if (uFilter == 1) o = grade(uv, c);
@@ -251,7 +276,22 @@ vec3 filtered(vec2 uv, vec3 c) {
   return clamp(mix(c, o, uIntensity), 0.0, 1.0);
 }
 
-vec3 panelTone(int tone, vec2 uv, vec3 c) {
+vec3 panelTone(int tone, vec2 uv, vec2 pc) {
+  if (tone == 8) return mix(camBlur(pc), vec3(0.93, 0.96, 1.0), 0.18);
+  vec3 c = camColor(pc);
+  if (tone == 6) { // pen sketch: edges as blue ink on paper
+    vec2 t = 1.5 / max(uVidRes, vec2(1.0));
+    float gx = luma(camRaw(pc + vec2(t.x, 0.0))) - luma(camRaw(pc - vec2(t.x, 0.0)));
+    float gy = luma(camRaw(pc + vec2(0.0, t.y))) - luma(camRaw(pc - vec2(0.0, t.y)));
+    float e = smoothstep(0.04, 0.16, length(vec2(gx, gy)));
+    return mix(vec3(0.98, 0.97, 0.93), vec3(0.2, 0.25, 0.85), e);
+  }
+  if (tone == 7) { // pop color: posterized, bright
+    vec3 q = floor(c * 4.0 + 0.5) / 4.0;
+    return mix(q, vec3(1.0, 0.25, 0.2) * luma(c) * 1.6, 0.25);
+  }
+  if (tone == 9) return duo(c, vec3(0.42, 0.36, 0.1), vec3(0.98, 0.93, 0.5)); // mustard
+  if (tone == 10) return duo(c, vec3(0.1, 0.35, 0.3), vec3(0.75, 1.0, 0.85)); // mint
   if (tone == 1) return fMono(uv, c);
   if (tone == 2) return duo(c, vec3(0.93, 0.42, 0.62), vec3(1.0, 0.86, 0.92));
   if (tone == 3) return duo(c, vec3(0.08, 0.14, 0.75), vec3(0.75, 0.85, 1.0));
@@ -280,7 +320,7 @@ void main() {
     vec4 back = texture2D(uBack, uv);
     col = mix(col, back.rgb, back.a);
     vec2 sp = vec2(uv.x, 1.0 - uv.y);
-    for (int i = 0; i < 8; i++) {
+    for (int i = 0; i < 12; i++) {
       if (i >= uPanels) break;
       vec4 r = uPRect[i];
       vec2 l = (sp - r.xy) / r.zw;
@@ -288,11 +328,12 @@ void main() {
       vec2 src = uPSrc[i].xy + l * uPSrc[i].zw;
       vec2 pc = camFull(vec2(src.x, 1.0 - src.y));
       float a = uPOpt[i].z;
-      if (uPOpt[i].y > 0.5) a *= uHasMask > 0.5 ? smoothstep(0.35, 0.65, personAt(pc)) : 0.0;
+      if (uPOpt[i].y > 0.5) a *= uHasMask > 0.5 ? smoothstep(0.42, 0.62, personAt(pc)) : 0.0;
       if (pc.x < 0.0 || pc.x > 1.0 || pc.y < 0.0 || pc.y > 1.0) a = 0.0;
       float flags = uPOpt[i].w;
       if (mod(flags, 2.0) > 0.5) a *= 1.0 - back.a;
-      if (flags > 1.5 && uHasMask > 0.5) {
+      if (flags > 3.5) a *= step(0.004, back.a); // only outside the holes
+      if (mod(flags, 4.0) > 1.5 && uHasMask > 0.5) {
         vec2 px = 6.0 * uPSrc[i].zw / r.zw / uVidRes;
         float ring = 0.0;
         for (int k = 0; k < 8; k++) {
@@ -301,10 +342,10 @@ void main() {
         }
         col = mix(col, uOutCol, smoothstep(0.35, 0.65, ring) * (1.0 - a) * uPOpt[i].z);
       }
-      col = mix(col, panelTone(int(uPOpt[i].x + 0.5), src, camColor(pc)), a);
+      col = mix(col, panelTone(int(uPOpt[i].x + 0.5), src, pc), a);
     }
     if (uPop > 0.5 && uHasMask > 0.5) {
-      float m = smoothstep(0.35, 0.65, personAt(cam));
+      float m = smoothstep(0.42, 0.62, personAt(cam));
       if (uOutline > 0.5) {
         // outline width is in screen px; convert to camera units
         float ca = uRes.x / uRes.y;

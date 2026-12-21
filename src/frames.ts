@@ -32,12 +32,14 @@ export interface Person {
 export interface Panel {
   rect: Rect;
   src: Rect;
-  /** 0 = same color filter, 1 = black & white halftone, 2 = pink duotone, 3 = blue duotone, 4 = untouched, 5 = burgundy-pink duotone */
+  /** 0 = same color filter, 1 = b&w halftone, 2 = pink duo, 3 = blue duo, 4 = untouched, 5 = burgundy duo, 6 = pen sketch, 7 = pop color, 8 = blur, 9 = mustard duo, 10 = mint duo */
   tone?: number;
   /** only the person shows (needs the person mask) */
   cutout?: boolean;
   /** only shows through holes cut in the back layer */
   inHoles?: boolean;
+  /** only shows where the back layer has paint (outside its holes) */
+  outsideHoles?: boolean;
   /** sticker outline around a cut-out panel */
   outline?: boolean;
   alpha?: number;
@@ -50,6 +52,8 @@ export interface Frame {
   body?: boolean;
   /** needs hand points (fingernails) every frame */
   hands?: boolean;
+  /** needs the person mask even without popOut (cut-out panels) */
+  mask?: boolean;
   /** shows a button to type your own letters */
   wantsText?: boolean;
   /** shader mode (0 none, 1 grade, 2 poster, 3 halftone mono, 4 black & white TV) and color grade (by name) */

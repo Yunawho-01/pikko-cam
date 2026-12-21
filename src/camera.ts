@@ -9,7 +9,7 @@ export class Camera {
   async start(facing: Facing = this.facing) {
     const stream = await navigator.mediaDevices.getUserMedia({
       audio: false,
-      video: { facingMode: { ideal: facing }, width: { ideal: 1280 }, height: { ideal: 720 } },
+      video: { facingMode: { ideal: facing }, width: { ideal: 1920 }, height: { ideal: 1080 } },
     });
     this.stop();
     this.stream = stream;

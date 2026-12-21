@@ -3,10 +3,10 @@ import { registerSW } from 'virtual:pwa-register';
 import { Camera } from './camera';
 import { Stage } from './stage';
 import { Pikko, type PikkoMood } from './pikko';
-import { HandTracker, PersonTracker, FaceTracker } from './hands';
+import { HandTracker, PersonTracker, FaceTracker, SegTracker } from './hands';
 import { HandViz } from './handviz';
 import { buildPerson, applyFaceMesh, defaultPerson, type Person, type Nail } from './frames';
-import { nailText } from './looks';
+import { nailText, personColors } from './looks';
 import { GestureEngine, type Gesture } from './gestures';
 import { FILTERS, FILTER_INDEX, FIRST_FRAME } from './filters';
 import { captureFrame, download, fileName, share } from './capture';
@@ -37,6 +37,7 @@ const pikko = new Pikko($<HTMLCanvasElement>('pikko'));
 const tracker = new HandTracker();
 const people = new PersonTracker();
 const faces = new FaceTracker();
+const segs = new SegTracker();
 const handViz = new HandViz($<HTMLCanvasElement>('handviz'));
 const engine = new GestureEngine();
 
@@ -63,6 +64,8 @@ function setFilter(i: number, announce = false) {
   stage.intensity = intensities[current];
   if (f.frame && needsBody()) void people.load().catch((e: unknown) => console.error(e));
   if (f.frame?.face) void faces.load().catch((e: unknown) => console.error(e));
+  if (needsMask()) void segs.load().catch((e: unknown) => console.error(e));
+  else stage.setMask(null, 0, 0);
   textBtn.classList.toggle('hidden', !f.frame?.wantsText);
   if (f.frame?.wantsText && !nailText.value) toast('✏️ 버튼을 눌러 손톱에 넣을 글자를 정해 보세요', 2400);
   pikko.setAccent(FILTERS[current].accent);
@@ -223,8 +226,11 @@ pikko.onSleepChange = (asleep) => zzz.classList.toggle('show', asleep);
 // ---------- person tracking for frame filters ----------
 /** the body model is needed for shoulders/feet and for the person mask (cut-outs, outlines) */
 function needsBody() {
+  return FILTERS[current].frame?.body === true;
+}
+function needsMask() {
   const fr = FILTERS[current].frame;
-  return !!fr && (fr.body !== false || !!fr.popOut);
+  return !!fr && (!!fr.popOut || !!fr.mask);
 }
 let bodyP: Person | null = null;
 let faceLm: { x: number; y: number }[] | null = null;
@@ -273,11 +279,33 @@ function updateBody(now: number) {
   publishPerson(now);
 }
 
+// colors of hair, skin and clothes, for the little cartoon in the personality-card frame
+const sampleCanvas = document.createElement('canvas');
+sampleCanvas.width = sampleCanvas.height = 48;
+const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true })!;
+let lastSample = 0;
+function sampleColors(now: number) {
+  if (!faceLm || now - lastSample < 800 || video.readyState < 2) return;
+  lastSample = now;
+  sampleCtx.drawImage(video, 0, 0, 48, 48);
+  const at = (x: number, y: number) => {
+    const d = sampleCtx.getImageData(Math.max(0, Math.min(47, Math.round(x * 47))), Math.max(0, Math.min(47, Math.round(y * 47))), 1, 1).data;
+    return `rgb(${d[0]},${d[1]},${d[2]})`;
+  };
+  const f = faceLm;
+  const h = f[152].y - f[10].y;
+  personColors.hair = at(f[10].x, f[10].y - h * 0.12);
+  personColors.skin = at((f[50].x + f[280].x) / 2, (f[50].y + f[280].y) / 2);
+  personColors.top = at(f[152].x, Math.min(0.98, f[152].y + h * 0.6));
+  personColors.bottom = at(f[152].x, Math.min(0.99, f[152].y + h * 1.8));
+}
+
 function updateFace(now: number) {
   const r = faces.detect(video, now);
   if (r === undefined) return;
   faceLm = r;
   faceAt = now;
+  if (FILTERS[current].frame && FILTERS[current].id.startsWith('traits')) sampleColors(now);
   publishPerson(now);
 }
 
@@ -307,14 +335,16 @@ function loop(nowMs: number) {
   // one tracker per animation frame, taking turns, so a frame never waits on two models
   tick++;
   const fr = FILTERS[current].frame;
-  const turns: ('hand' | 'body' | 'face')[] = [];
+  const turns: ('hand' | 'body' | 'face' | 'seg')[] = [];
   if ((handsOn || fr?.hands) && tracker.ready) turns.push('hand');
   if (fr && needsBody()) turns.push('body');
+  if (fr && needsMask()) turns.push('seg');
   if (fr?.face) turns.push('face');
   if (fr?.hands && tracker.ready) turns.push('hand'); // nail letters follow fingers closely
   const turn = turns.length ? turns[tick % turns.length] : null;
   if (turn === 'body') updateBody(nowMs);
   else if (turn === 'face') updateFace(nowMs);
+  else if (turn === 'seg') { const m = segs.detect(video, nowMs); if (m) stage.setMask(m, segs.w, segs.h); }
   else if (turn === 'hand') {
     const hands = tracker.detect(video, nowMs);
     if (hands) {

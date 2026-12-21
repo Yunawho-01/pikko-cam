@@ -1,4 +1,4 @@
-import { FilesetResolver, HandLandmarker, PoseLandmarker, type NormalizedLandmark } from '@mediapipe/tasks-vision';
+import { FilesetResolver, HandLandmarker, PoseLandmarker, ImageSegmenter, type NormalizedLandmark } from '@mediapipe/tasks-vision';
 
 export interface HandFrame {
   landmarks: NormalizedLandmark[];
@@ -69,7 +69,7 @@ export class PersonTracker {
           baseOptions: { modelAssetPath: `${import.meta.env.BASE_URL}models/pose_landmarker_lite.task`, delegate },
           runningMode: 'VIDEO',
           numPoses: 1,
-          outputSegmentationMasks: true,
+          outputSegmentationMasks: false,
           minPoseDetectionConfidence: 0.4,
           minTrackingConfidence: 0.4,
         }),
@@ -136,5 +136,60 @@ export class FaceTracker {
     if (!this.landmarker || video.readyState < 2 || video.currentTime === this.lastVideoTime) return undefined;
     this.lastVideoTime = video.currentTime;
     return this.landmarker.detectForVideo(video, now).faceLandmarks[0] ?? null;
+  }
+}
+
+/**
+ * Person cut-out mask from the dedicated selfie segmentation model (sharper than the body model's mask),
+ * smoothed over time so the edge doesn't shimmer.
+ */
+export class SegTracker {
+  private seg: ImageSegmenter | null = null;
+  private loading: Promise<void> | null = null;
+  private lastVideoTime = -1;
+  private buf: Uint8Array | null = null;
+  private prev: Float32Array | null = null;
+  w = 0;
+  h = 0;
+
+  load() {
+    this.loading ??= (async () => {
+      const fs = await fileset();
+      this.seg = await withFallback((delegate) =>
+        ImageSegmenter.createFromOptions(fs, {
+          baseOptions: { modelAssetPath: `${import.meta.env.BASE_URL}models/selfie_segmenter.tflite`, delegate },
+          runningMode: 'VIDEO',
+          outputCategoryMask: false,
+          outputConfidenceMasks: true,
+        }),
+      );
+    })();
+    return this.loading;
+  }
+
+  /** undefined = nothing new; otherwise a byte mask (w x h, camera orientation). */
+  detect(video: HTMLVideoElement, now: number): Uint8Array | undefined {
+    if (!this.seg || video.readyState < 2 || video.currentTime === this.lastVideoTime) return undefined;
+    this.lastVideoTime = video.currentTime;
+    const r = this.seg.segmentForVideo(video, now);
+    const masks = r.confidenceMasks ?? [];
+    const m = masks[masks.length - 1];
+    if (!m) { r.close?.(); return undefined; }
+    const src = m.getAsFloat32Array();
+    const n = src.length;
+    if (!this.buf || this.buf.length !== n) { this.buf = new Uint8Array(n); this.prev = new Float32Array(n); this.prev.set(src); }
+    this.w = m.width;
+    this.h = m.height;
+    const prev = this.prev!;
+    for (let i = 0; i < n; i++) {
+      // follow big changes fast, damp small flicker
+      const d = src[i] - prev[i];
+      const k = Math.abs(d) > 0.5 ? 0.85 : 0.45;
+      const v = prev[i] + d * k;
+      prev[i] = v;
+      this.buf[i] = v * 255;
+    }
+    r.close?.();
+    return this.buf;
   }
 }
