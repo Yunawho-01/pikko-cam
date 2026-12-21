@@ -61,7 +61,7 @@ const GRADES: Record<string, Grade> = {
   seaside: { brightness: 5, exposure: 0, contrast: -12, highlights: 10, shadows: 10, saturation: 0, temperature: 18, tint: -8, fade: 25, grain: 38, vignette: 30, dust: 60, shadow: '#1d2440', highlight: '#f3dfc6' },
   taiyaki: { brightness: 28, exposure: 0, contrast: -35, highlights: -40, shadows: 20, saturation: -40, temperature: 32, tint: -8, fade: 32, grain: 26, vignette: 26, shadow: '#4a3628', highlight: '#efe0cc' },
   // tones for frame filters
-  vivid: { saturation: 25, contrast: 8, grain: 8 },
+  soft: { brightness: 8, contrast: -8, saturation: -5, fade: 8, grain: 8 },
   pastel: { brightness: 20, contrast: -25, saturation: -10, tint: -12, fade: 20, grain: 10 },
 };
 
@@ -83,14 +83,14 @@ export const FILTERS: FilterDef[] = [
   color('seaside', '바닷가', 0x5aa0ff),
   color('taiyaki', '붕어빵', 0xe8b57a),
   // frame filters
-  { id: 'game', name: '게임 캐릭터', accent: 0x7dff4a, mode: MODE.grade, grade: GRADES.vivid, frame: FRAMES.game },
+  { id: 'game', name: '게임 캐릭터', accent: 0x7dff4a, mode: MODE.grade, grade: GRADES.soft, frame: FRAMES.game },
   { id: 'music', name: '뮤직 플레이어', accent: 0xff8fcf, mode: MODE.grade, grade: GRADES.pastel, frame: FRAMES.music },
   { id: 'starPunch', name: '별 펀칭', accent: 0xa9d6ff, mode: MODE.grade, grade: GRADES.pastel, frame: FRAMES.starPunch },
-  { id: 'desktop', name: '레트로 데스크톱', accent: 0x2f7bff, mode: MODE.grade, grade: GRADES.vivid, frame: FRAMES.desktop },
+  { id: 'desktop', name: '레트로 데스크톱', accent: 0x2f7bff, mode: MODE.grade, grade: GRADES.soft, frame: FRAMES.desktop },
   { id: 'poster', name: '아이돌 포스터', accent: 0x4fa8ff, mode: MODE.poster, frame: FRAMES.poster },
   { id: 'magazine', name: '잡지 콜라주', accent: 0x1f35ff, mode: MODE.mono, frame: FRAMES.magazine },
   { id: 'phone', name: '폰 화면', accent: 0x2f7bff, mode: MODE.grade, grade: GRADES.milk, frame: FRAMES.phone },
-  { id: 'profile', name: '프로필 카드', accent: 0xe2502e, mode: MODE.grade, grade: GRADES.vivid, frame: FRAMES.profile },
+  { id: 'profile', name: '프로필 카드', accent: 0xe2502e, mode: MODE.grade, grade: GRADES.soft, frame: FRAMES.profile },
   { id: 'jelly', name: '젤리 팝', accent: 0xff6fd0, mode: MODE.grade, grade: GRADES.pastel, frame: FRAMES.jelly },
 ];
 
@@ -117,53 +117,62 @@ uniform int uFilter;
 uniform float uG[12];
 uniform vec3 uSh;
 uniform vec3 uHi;
-uniform sampler2D uOverlay;
-uniform float uHasOverlay;
-uniform vec4 uRect; // camera window on screen: x, y (top-left), w, h, all 0..1
+uniform sampler2D uBack;
+uniform sampler2D uFront;
+uniform float uHasFrame;
+uniform sampler2D uMask;
+uniform float uHasMask;
+uniform float uPop;      // draw the person in front of the back layer
+uniform float uOutline;  // white sticker outline around the person
+uniform vec4 uRect;      // crop window on screen: x, y (top-left), w, h, 0..1 (w = 0: no crop)
+uniform vec2 uCropC;     // crop center in camera coords (0..1, top-left)
+uniform vec2 uCropS;     // crop span in camera coords
 varying vec2 vUv;
-vec2 gRes; // pixel size of the camera window
+vec2 gRes; // pixel size of the screen
 
-vec2 coverScale() {
-  float ca = gRes.x / gRes.y;
+// screen uv (bottom-left origin) -> camera coords (top-left origin, unmirrored)
+vec2 camFull(vec2 uv) {
+  float ca = uRes.x / uRes.y;
   float va = uVidRes.x / max(uVidRes.y, 1.0);
-  return ca > va ? vec2(1.0, va / ca) : vec2(ca / va, 1.0);
+  vec2 sc = ca > va ? vec2(1.0, va / ca) : vec2(ca / va, 1.0);
+  vec2 p = (vec2(uv.x, 1.0 - uv.y) - 0.5) * sc + 0.5;
+  if (uMirror > 0.5) p.x = 1.0 - p.x;
+  return p;
 }
-vec2 toVideo(vec2 uv) {
-  uv = (uv - 0.5) * coverScale() + 0.5;
-  if (uMirror > 0.5) uv.x = 1.0 - uv.x;
-  return uv;
-}
-vec3 tex(vec2 uv) { return texture2D(uVideo, toVideo(uv)).rgb; }
+vec3 camColor(vec2 cam) { return texture2D(uVideo, vec2(cam.x, 1.0 - cam.y)).rgb; }
+float personAt(vec2 cam) { return texture2D(uMask, cam).r; }
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
 // Photo-app style color grade. uG = brightness, exposure, contrast, highlights, shadows,
 // saturation, temperature, tint, fade, grain, vignette, dust (each -1..1).
 vec3 grade(vec2 uv, vec3 c) {
-  vec3 o = c * pow(2.0, uG[1] * 0.7);
-  o = pow(max(o, 0.0), vec3(1.0 - uG[0] * 0.4));
-  o = (o - 0.5) * (1.0 + uG[2] * 0.7) + 0.5;
+  // Applied at roughly half the strength of the source presets, so colors stay clear and airy.
+  vec3 o = c * pow(2.0, uG[1] * 0.45);
+  o = pow(max(o, 0.0), vec3(1.0 - uG[0] * 0.3));
+  o = (o - 0.5) * (1.0 + uG[2] * 0.4) + 0.5;
   float l = luma(o);
-  o += uG[3] * 0.25 * smoothstep(0.45, 1.0, l);
-  o += uG[4] * 0.22 * (1.0 - smoothstep(0.0, 0.55, l));
-  o = mix(vec3(luma(o)), o, 1.0 + uG[5]);
-  o += vec3(uG[6] * 0.16, uG[6] * 0.04, -uG[6] * 0.16);
-  o += vec3(-uG[7] * 0.05, uG[7] * 0.09, -uG[7] * 0.05);
-  // split toning: blend toward the shadow / highlight colors by luminance
+  o += uG[3] * 0.15 * smoothstep(0.5, 1.0, l);
+  o += uG[4] * 0.15 * (1.0 - smoothstep(0.0, 0.55, l));
+  o = mix(vec3(luma(o)), o, 1.0 + uG[5] * 0.5);
+  o += vec3(uG[6] * 0.08, uG[6] * 0.02, -uG[6] * 0.08);
+  o += vec3(-uG[7] * 0.03, uG[7] * 0.05, -uG[7] * 0.03);
   if (distance(uSh, uHi) > 0.01) {
     l = clamp(luma(o), 0.0, 1.0);
     vec3 toned = mix(uSh, uHi, smoothstep(0.0, 1.0, l));
-    o = mix(o, o * 0.4 + toned * 0.6 + (l - luma(toned)) * 0.5, 0.7);
+    o = mix(o, o * 0.5 + toned * 0.5 + (l - luma(toned)) * 0.5, 0.3);
   }
-  o = o * (1.0 - uG[8] * 0.22) + uG[8] * 0.1;
+  // clean, slightly lifted whites
+  o = mix(o, vec3(1.0), smoothstep(0.75, 1.0, luma(o)) * 0.08);
+  o = o * (1.0 - uG[8] * 0.12) + uG[8] * 0.07;
   vec2 d = uv - 0.5;
-  o *= 1.0 - uG[10] * 0.9 * dot(d, d) * 1.6;
+  o *= 1.0 - uG[10] * 0.45 * dot(d, d) * 1.6;
   float t = floor(uTime * 24.0);
-  o += (hash(floor(uv * gRes * 0.7) + t * 7.13) - 0.5) * uG[9] * 0.22;
+  o += (hash(floor(uv * gRes * 0.7) + t * 7.13) - 0.5) * uG[9] * 0.1;
   if (uG[11] > 0.0) {
     vec2 cell = floor(uv * gRes / 3.0);
     float sp = hash(cell + floor(uTime * 6.0) * 3.1);
-    if (sp > 1.0 - uG[11] * 0.0025) o = mix(o, hash(cell) > 0.5 ? vec3(0.95) : vec3(0.08), 0.8);
+    if (sp > 1.0 - uG[11] * 0.0015) o = mix(o, hash(cell) > 0.5 ? vec3(0.95) : vec3(0.15), 0.6);
   }
   return o;
 }
@@ -190,22 +199,49 @@ vec3 fMono(vec2 uv, vec3 c) {
   return vec3(v);
 }
 
-void main() {
-  float sy = 1.0 - vUv.y;
-  vec2 local = vec2((vUv.x - uRect.x) / uRect.z, (sy - uRect.y) / uRect.w);
-  gRes = uRes * uRect.zw;
-  vec4 ov = uHasOverlay > 0.5 ? texture2D(uOverlay, vUv) : vec4(0.0);
-  if (local.x < 0.0 || local.x > 1.0 || local.y < 0.0 || local.y > 1.0) {
-    gl_FragColor = vec4(ov.rgb * ov.a, 1.0);
-    return;
-  }
-  vec2 uv = vec2(local.x, 1.0 - local.y);
-  vec3 c = tex(uv);
+vec3 filtered(vec2 uv, vec3 c) {
   vec3 o = c;
   if (uFilter == 1) o = grade(uv, c);
   else if (uFilter == 2) o = fPoster(uv, c);
   else if (uFilter == 3) o = fMono(uv, c);
-  vec3 col = clamp(mix(c, o, uIntensity), 0.0, 1.0);
-  gl_FragColor = vec4(mix(col, ov.rgb, ov.a), 1.0);
+  return clamp(mix(c, o, uIntensity), 0.0, 1.0);
+}
+
+void main() {
+  vec2 uv = vUv;
+  gRes = uRes;
+  vec2 cam = camFull(uv);
+  vec3 col;
+  if (uRect.z > 0.0) {
+    vec2 local = vec2((uv.x - uRect.x) / uRect.z, (1.0 - uv.y - uRect.y) / uRect.w);
+    if (local.x < 0.0 || local.x > 1.0 || local.y < 0.0 || local.y > 1.0) col = vec3(0.0);
+    else {
+      vec2 c2 = uCropC + (local - 0.5) * uCropS;
+      if (uMirror > 0.5) c2.x = uCropC.x - (local.x - 0.5) * uCropS.x;
+      col = filtered(uv, camColor(c2));
+    }
+  } else {
+    col = filtered(uv, camColor(cam));
+  }
+  if (uHasFrame > 0.5) {
+    vec4 back = texture2D(uBack, uv);
+    col = mix(col, back.rgb, back.a);
+    if (uPop > 0.5 && uHasMask > 0.5) {
+      float m = smoothstep(0.35, 0.65, personAt(cam));
+      if (uOutline > 0.5) {
+        vec2 px = 7.0 / uVidRes;
+        float ring = 0.0;
+        for (int i = 0; i < 12; i++) {
+          float a = float(i) * 0.5236;
+          ring = max(ring, personAt(cam + vec2(cos(a), sin(a)) * px));
+        }
+        col = mix(col, vec3(1.0), smoothstep(0.35, 0.65, ring) * (1.0 - m));
+      }
+      col = mix(col, filtered(uv, camColor(cam)), m);
+    }
+    vec4 front = texture2D(uFront, uv);
+    col = mix(col, front.rgb, front.a);
+  }
+  gl_FragColor = vec4(col, 1.0);
 }
 `;

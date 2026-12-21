@@ -3,7 +3,9 @@ import { registerSW } from 'virtual:pwa-register';
 import { Camera } from './camera';
 import { Stage } from './stage';
 import { Pikko, type PikkoMood } from './pikko';
-import { HandTracker, PoseTracker } from './hands';
+import { HandTracker, PersonTracker } from './hands';
+import { HandViz } from './handviz';
+import { buildPerson } from './frames';
 import { GestureEngine, type Gesture } from './gestures';
 import { FILTERS, FILTER_INDEX, FIRST_FRAME } from './filters';
 import { captureFrame, download, fileName, share } from './capture';
@@ -29,7 +31,8 @@ const camera = new Camera(video);
 const stage = new Stage(stageCanvas, video);
 const pikko = new Pikko($<HTMLCanvasElement>('pikko'));
 const tracker = new HandTracker();
-const pose = new PoseTracker();
+const people = new PersonTracker();
+const handViz = new HandViz($<HTMLCanvasElement>('handviz'));
 const engine = new GestureEngine();
 
 let current = 0;
@@ -53,7 +56,7 @@ function setFilter(i: number, announce = false) {
   const f = FILTERS[current];
   stage.apply(f);
   stage.intensity = intensities[current];
-  if (f.frame?.pose) void pose.load().catch((e) => console.error(e));
+  if (f.frame) void people.load().catch((e: unknown) => console.error(e));
   pikko.setAccent(FILTERS[current].accent);
   const chips = filtersEl.querySelectorAll('.chip');
   chips.forEach((el, j) => el.classList.toggle('active', j === current));
@@ -141,13 +144,13 @@ handsBtn.addEventListener('click', () => {
   handsOn = !handsOn;
   handsBtn.classList.toggle('on', handsOn);
   toast(handsOn ? '손동작 인식 ON' : '손동작 인식 OFF');
-  if (!handsOn) { intensityEl.classList.remove('show'); pikko.track(null); }
+  if (!handsOn) { intensityEl.classList.remove('show'); pikko.track(null); handViz.set(null, (x, y) => ({ x, y })); }
 });
 
 // ---------- gestures ----------
 const GESTURE_TEXT: Record<Gesture, string> = {
-  victory: '✌️ 반짝반짝!', heart: '🫶 젤리 하트!', palm: '🖐️ 랜덤 색감!', thumb: '👍 3초 뒤 찰칵!',
-  fist: '✊ 원본으로', loveyou: '🤟 숨은 동작 발견!', swipeL: '👋 다음 필터', swipeR: '👋 이전 필터',
+  victory: '✌️ 반짝반짝!', heart: '🫶 젤리 하트!', palm: '🖐️ 랜덤!', thumb: '👍 3초 뒤 찰칵!',
+  fist: '✊ 원본으로', loveyou: '🤟 숨은 동작 발견!', swipeL: '👉 다음 필터', swipeR: '👈 이전 필터',
 };
 const GESTURE_MOOD: Record<Gesture, PikkoMood> = {
   victory: 'victory', heart: 'heart', palm: 'palm', thumb: 'thumb', fist: 'fist', loveyou: 'wow', swipeL: 'swipeL', swipeR: 'swipeR',
@@ -155,14 +158,25 @@ const GESTURE_MOOD: Record<Gesture, PikkoMood> = {
 
 function onGesture(g: Gesture, raw: { x: number; y: number }) {
   const at = stage.videoToScreen(raw.x, raw.y);
+  const px = { x: at.x * window.innerWidth, y: at.y * window.innerHeight };
   toast(GESTURE_TEXT[g]);
   pikko.react(GESTURE_MOOD[g]);
+  handViz.pulse();
+  const frame = stage.hasFrame;
   switch (g) {
-    case 'victory': stage.effects.glitter(at.x, at.y); break;
-    case 'heart': stage.effects.jellyHearts(at.x, at.y); break;
+    case 'victory':
+      if (frame) stage.pop(px.x, px.y, 'victory');
+      else stage.effects.glitter(at.x, at.y);
+      break;
+    case 'heart':
+      if (frame) stage.pop(px.x, px.y, 'heart');
+      else stage.effects.jellyHearts(at.x, at.y);
+      break;
     case 'palm': {
+      // random color filter; on a frame, a random other frame
+      const [from, to] = frame ? [FIRST_FRAME, FILTERS.length] : [1, FIRST_FRAME];
       let next = current;
-      while (next === current) next = 1 + Math.floor(Math.random() * (FIRST_FRAME - 1));
+      while (next === current) next = from + Math.floor(Math.random() * (to - from));
       setFilter(next, true);
       break;
     }
@@ -171,8 +185,11 @@ function onGesture(g: Gesture, raw: { x: number; y: number }) {
     case 'swipeL': setFilter(current + 1, true); break;
     case 'swipeR': setFilter(current - 1, true); break;
     case 'loveyou':
-      stage.effects.glitter(at.x, at.y, 220);
-      stage.effects.jellyHearts(at.x, at.y, 10);
+      if (frame) stage.pop(px.x, px.y, 'wow');
+      else {
+        stage.effects.glitter(at.x, at.y, 220);
+        stage.effects.jellyHearts(at.x, at.y, 10);
+      }
       break;
   }
 }
@@ -180,43 +197,39 @@ function onGesture(g: Gesture, raw: { x: number; y: number }) {
 const zzz = $('zzz');
 pikko.onSleepChange = (asleep) => zzz.classList.toggle('show', asleep);
 
-// ---------- body anchors for the game frame ----------
-type P = { x: number; y: number };
-const smooth = (prev: P | null, next: P | null): P | null => {
-  if (!next) return null;
-  if (!prev) return next;
-  return { x: prev.x + (next.x - prev.x) * 0.35, y: prev.y + (next.y - prev.y) * 0.35 };
-};
-function updateAnchors(body: ReturnType<PoseTracker['detect']>) {
-  const W = window.innerWidth;
-  const H = window.innerHeight;
-  const px = (p: P | null) => {
-    if (!p) return null;
-    const s = stage.videoToScreen(p.x, p.y);
-    return { x: s.x * W, y: s.y * H };
-  };
-  const a = stage.anchors;
-  if (!body) {
-    a.head = null;
-    a.feet = null;
+// ---------- person tracking for frame filters ----------
+function updatePerson() {
+  const r = people.detect(video, performance.now());
+  if (r === undefined) return;
+  if (!r) {
+    stage.setPerson(null, null, 0, 0, null);
     return;
   }
-  a.head = smooth(a.head, px(body.head));
-  a.feet = smooth(a.feet, px(body.feet));
-  const width = Math.abs(stage.videoToScreen(body.shoulder, 0).x - stage.videoToScreen(0, 0).x) * W;
-  a.size = a.size ? a.size + (width - a.size) * 0.3 : width;
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const p = buildPerson(r.landmarks, (x, y) => stage.camToScreen(x, y), W, H);
+  const lm = r.landmarks;
+  const focus = { x: (lm[7].x + lm[8].x) / 2, y: (lm[2].y + lm[5].y + lm[9].y + lm[10].y) / 4, w: Math.max(0.05, Math.abs(lm[7].x - lm[8].x) * 1.2) };
+  stage.setPerson(p, r.mask, r.maskW, r.maskH, focus);
 }
 
 // ---------- main loop ----------
 let last = performance.now();
+let tick = 0;
+let devHand = false; // dev hook: keep a fake hand on screen
 function loop(nowMs: number) {
   const dt = Math.min(0.05, (nowMs - last) / 1000);
   last = nowMs;
 
-  if (handsOn && tracker.ready) {
+  // hands and person share the frame budget: with a frame filter on, they take turns
+  tick++;
+  const personTurn = stage.hasFrame && tick % 2 === 1;
+  if (personTurn) updatePerson();
+  else if (handsOn && tracker.ready) {
     const hands = tracker.detect(video, nowMs);
     if (hands) {
       const u = engine.update(hands, nowMs);
+      if (!devHand) handViz.set(hands[0]?.landmarks ?? null, (x, y) => stage.camToScreen(x, y));
       u.events.forEach((e) => onGesture(e.gesture, e.at));
       pikko.track(u.hand ? stage.videoToScreen(u.hand.x, u.hand.y) : null);
       if (u.pinch !== null) {
@@ -229,11 +242,7 @@ function loop(nowMs: number) {
       }
     }
   }
-
-  if (FILTERS[current].frame?.pose) {
-    const body = pose.detect(video, nowMs);
-    if (body !== undefined) updateAnchors(body);
-  }
+  handViz.draw(dt, handsOn);
 
   stage.render(nowMs / 1000, dt);
   pikko.update(dt);
@@ -278,5 +287,8 @@ void boot();
 
 // Dev-only hook for trying gestures without a camera hand: __pikko.gesture('heart')
 if (import.meta.env.DEV) {
-  (window as unknown as Record<string, unknown>).__pikko = { gesture: (g: Gesture) => onGesture(g, { x: 0.5, y: 0.55 }) };
+  (window as unknown as Record<string, unknown>).__pikko = {
+    gesture: (g: Gesture) => onGesture(g, { x: 0.5, y: 0.55 }),
+    hand: (lm: { x: number; y: number; z: number; visibility: number }[]) => { devHand = true; handViz.set(lm, (x, y) => stage.camToScreen(x, y)); },
+  };
 }
