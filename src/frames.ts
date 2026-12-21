@@ -424,7 +424,8 @@ const BLUE = '#1f35ff';
 const magazine: Frame = {
   draw(g, W, H, t) {
     const s = Math.min(W, H);
-    g.save(); g.font = `900 ${Math.round(s * 0.09)}px ${SANS}`; g.fillStyle = BLUE;
+    g.save(); g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+    g.font = `900 ${Math.round(s * 0.09)}px ${SANS}`; g.fillStyle = BLUE;
     g.fillText('BACK & FORTH?', W * 0.05, H * 0.15);
     g.font = `italic 700 ${Math.round(s * 0.07)}px Georgia, serif`; g.fillText('Pikko', W * 0.42, H * 0.21);
     g.restore();
@@ -465,6 +466,7 @@ const magazine: Frame = {
     }
     g.restore();
     g.save(); g.translate(W * 0.05, H * 0.7); g.rotate(-0.04);
+    g.textAlign = 'left'; g.textBaseline = 'alphabetic';
     g.font = `italic 900 ${Math.round(s * 0.065)}px ${SANS}`;
     g.fillStyle = '#fff'; g.fillRect(-6, -s * 0.07, g.measureText("I'M ENOUGH AS I AM.").width + 14, s * 0.13);
     g.fillStyle = BLUE;

@@ -140,6 +140,8 @@ export class Stage {
       g.clearRect(0, 0, this.overlay.width, this.overlay.height);
       g.setTransform(this.overlayScale, 0, 0, this.overlayScale, 0, 0);
       g.save();
+      g.textAlign = 'left';
+      g.textBaseline = 'alphabetic';
       this.frame.draw(g, window.innerWidth, window.innerHeight, time, this.anchors);
       g.restore();
       this.overlayTex.needsUpdate = true;
