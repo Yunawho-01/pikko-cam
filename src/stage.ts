@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { fragmentShader, vertexShader, gradeUniform, hexRgb, type FilterDef } from './filters';
 import { Effects } from './effects';
-import { type Frame, type Person, defaultPerson } from './frames';
+import { type Frame, type Person, type Nail, defaultPerson } from './frames';
+
+const PAPERS = ['#fff4d6', '#ffd6e6', '#d6ecff', '#e2ffd6', '#efe0ff', '#fff0b8', '#ffe0cc', '#ffffff', '#cfe9e4'];
+let lastPaper = '';
+function randomPaper() {
+  let c = lastPaper;
+  while (c === lastPaper) c = PAPERS[Math.floor(Math.random() * PAPERS.length)];
+  return (lastPaper = c);
+}
 
 interface Pop { x: number; y: number; born: number; kind: 'victory' | 'heart' | 'wow'; seed: number }
 
@@ -50,6 +58,10 @@ export class Stage {
   private lastDraw = -1;
   private pops: Pop[] = [];
   person: Person = defaultPerson(1, 1);
+  /** fingernails from the hand tracker, in screen px */
+  nails: Nail[] = [];
+  private backDrawn = false;
+  private popsShown = false;
   /** Face center and size in camera coords, used to crop the camera into a frame's photo slot. */
   private focus = { x: 0.5, y: 0.4, w: 0.25 };
 
@@ -86,9 +98,16 @@ export class Stage {
         uHasMask: { value: 0 },
         uPop: { value: 0 },
         uOutline: { value: 0 },
+        uOutCol: { value: new THREE.Vector3(1, 1, 1) },
+        uOutW: { value: 7 },
+        uOutPaper: { value: 0 },
         uRect: { value: new THREE.Vector4(0, 0, 0, 0) },
         uCropC: { value: new THREE.Vector2(0.5, 0.5) },
         uCropS: { value: new THREE.Vector2(1, 1) },
+        uPanels: { value: 0 },
+        uPRect: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+        uPSrc: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
+        uPOpt: { value: Array.from({ length: 8 }, () => new THREE.Vector4()) },
       },
     });
     this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.material));
@@ -115,8 +134,33 @@ export class Stage {
     u.uHasFrame.value = this.frame ? 1 : 0;
     u.uPop.value = this.frame?.popOut ? 1 : 0;
     u.uOutline.value = this.frame?.outline ? 1 : 0;
+    this.frame?.onApply?.();
+    const oc = this.frame?.outlineColor ?? '#ffffff';
+    u.uOutCol.value.set(...hexRgb(oc === 'random' ? randomPaper() : oc));
+    u.uOutW.value = (this.frame?.outlineWidth ?? 7) * this.renderer.getPixelRatio();
+    u.uOutPaper.value = this.frame?.outlinePaper ? 1 : 0;
     this.pops = [];
     this.lastDraw = -1;
+    this.backDrawn = false;
+    u.uPanels.value = 0;
+  }
+
+  private updatePanels(W: number, H: number) {
+    const list = this.frame?.panels?.(W, H, this.person) ?? [];
+    const u = this.u;
+    u.uPanels.value = Math.min(8, list.length);
+    list.slice(0, 8).forEach((p, i) => {
+      // keep the source inside the camera view, so panels never show empty bars
+      const s = { ...p.src };
+      if (s.w > W) { s.h *= W / s.w; s.w = W; }
+      if (s.h > H) { s.w *= H / s.h; s.h = H; }
+      s.x = Math.min(Math.max(s.x, 0), W - s.w);
+      s.y = Math.min(Math.max(s.y, 0), H - s.h);
+      p = { ...p, src: s };
+      u.uPRect.value[i].set(p.rect.x / W, p.rect.y / H, p.rect.w / W, p.rect.h / H);
+      u.uPSrc.value[i].set(p.src.x / W, p.src.y / H, p.src.w / W, p.src.h / H);
+      u.uPOpt.value[i].set(p.tone ?? 0, p.cutout ? 1 : 0, p.alpha ?? 1, (p.inHoles ? 1 : 0) + (p.outline ? 2 : 0));
+    });
   }
 
   /** New person data from the body tracker (or null when nobody is in view). */
@@ -164,6 +208,7 @@ export class Stage {
     this.back.resize(Math.round(w * this.layerScale), Math.round(h * this.layerScale));
     this.front.resize(Math.round(w * this.layerScale), Math.round(h * this.layerScale));
     this.lastDraw = -1;
+    this.backDrawn = false;
   }
 
   /** Camera coords (0..1, as MediaPipe returns them) to screen CSS px. */
@@ -214,13 +259,21 @@ export class Stage {
         this.lastDraw = time;
         const W = window.innerWidth;
         const H = window.innerHeight;
-        const p = this.person;
-        this.frame.back(this.back.begin(this.layerScale), W, H, time, p);
-        this.back.end();
-        const g = this.front.begin(this.layerScale);
-        this.frame.front?.(g, W, H, time, p);
-        this.drawPops(g, time);
-        this.front.end();
+        const p = { ...this.person, nails: this.nails };
+        this.updatePanels(W, H);
+        const still = this.frame.static === true;
+        if (!still || !this.backDrawn) {
+          this.frame.back(this.back.begin(this.layerScale), W, H, time, p);
+          this.back.end();
+        }
+        if (!still || !this.backDrawn || this.pops.length || this.popsShown) {
+          const g = this.front.begin(this.layerScale);
+          this.frame.front?.(g, W, H, time, p);
+          this.drawPops(g, time);
+          this.front.end();
+          this.popsShown = this.pops.length > 0;
+        }
+        this.backDrawn = true;
       }
     }
     this.renderer.clear();

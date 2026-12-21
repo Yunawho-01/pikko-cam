@@ -22,6 +22,7 @@
         <div class="logo">PIKKO<span>CAM</span></div>
         <div class="top-actions">
           <button id="btn-help" class="jelly small" aria-label="손동작 도움말">?</button>
+          <button id="btn-text" class="jelly small hidden" aria-label="손톱 글자 바꾸기">✏️</button>
           <button id="btn-flip" class="jelly small" aria-label="카메라 전환">⟲</button>
         </div>
       </header>
@@ -50,6 +51,14 @@
             <button id="btn-share" class="jelly alt">공유하기</button>
             <button id="btn-close" class="jelly ghost">닫기</button>
           </div>
+        </div>
+      </div>
+
+      <div id="text-edit" class="modal hidden">
+        <div class="modal-card">
+          <h2 class="edit-title">손톱에 넣을 글자</h2>
+          <input id="text-input" maxlength="10" autocomplete="off" placeholder="최대 10글자" />
+          <div class="modal-actions"><button id="btn-text-ok" class="jelly">적용</button></div>
         </div>
       </div>
 

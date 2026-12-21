@@ -1,4 +1,5 @@
-import { FRAMES, type Frame } from './frames';
+import { type Frame } from './frames';
+import { FRAME_SETS } from './looks';
 
 /**
  * Color grade, in the same units as common photo-editing apps (-100..100).
@@ -34,7 +35,7 @@ export function hexRgb(hex = '#808080'): [number, number, number] {
 }
 
 /** Shader modes. */
-export const MODE = { none: 0, grade: 1, poster: 2, mono: 3 } as const;
+export const MODE = { none: 0, grade: 1, poster: 2, mono: 3, tv: 4, gray: 5 } as const;
 
 export interface FilterDef {
   id: string;
@@ -65,6 +66,23 @@ const GRADES: Record<string, Grade> = {
   pastel: { brightness: 20, contrast: -25, saturation: -10, tint: -12, fade: 20, grain: 10 },
 };
 
+/** which look of each frame set the app ships (set id -> look index); filled in from the user's picks */
+const CHOSEN: Record<string, number> = {};
+
+function frameFilter(id: string, name: string, accent: number, f: Frame): FilterDef {
+  const mode = f.mode ?? MODE.grade;
+  return { id, name, accent, mode, grade: mode === MODE.grade ? GRADES[f.grade ?? 'soft'] : undefined, frame: f };
+}
+function frameFilters(): FilterDef[] {
+  // ?looks=all lists every look (A, B, C, ...) of every frame set, for reviewing mockups
+  const all = typeof location !== 'undefined' && new URLSearchParams(location.search).get('looks') === 'all';
+  return FRAME_SETS.flatMap((s) =>
+    all
+      ? s.looks.map((f, i) => frameFilter(`${s.id}-${i}`, `${s.name} ${String.fromCharCode(65 + i)}`, s.accent, f))
+      : [frameFilter(s.id, s.name, s.accent, s.looks[CHOSEN[s.id] ?? 0])],
+  );
+}
+
 const color = (id: string, name: string, accent: number): FilterDef => ({ id, name, accent, mode: MODE.grade, grade: GRADES[id] });
 
 export const FILTERS: FilterDef[] = [
@@ -82,16 +100,7 @@ export const FILTERS: FilterDef[] = [
   color('flash', '플래시', 0xd8ffe6),
   color('seaside', '바닷가', 0x5aa0ff),
   color('taiyaki', '붕어빵', 0xe8b57a),
-  // frame filters
-  { id: 'game', name: '게임 캐릭터', accent: 0x7dff4a, mode: MODE.grade, grade: GRADES.soft, frame: FRAMES.game },
-  { id: 'music', name: '뮤직 플레이어', accent: 0xff8fcf, mode: MODE.grade, grade: GRADES.pastel, frame: FRAMES.music },
-  { id: 'starPunch', name: '별 펀칭', accent: 0xa9d6ff, mode: MODE.grade, grade: GRADES.pastel, frame: FRAMES.starPunch },
-  { id: 'desktop', name: '레트로 데스크톱', accent: 0x2f7bff, mode: MODE.grade, grade: GRADES.soft, frame: FRAMES.desktop },
-  { id: 'poster', name: '아이돌 포스터', accent: 0x4fa8ff, mode: MODE.poster, frame: FRAMES.poster },
-  { id: 'magazine', name: '잡지 콜라주', accent: 0x1f35ff, mode: MODE.mono, frame: FRAMES.magazine },
-  { id: 'phone', name: '폰 화면', accent: 0x2f7bff, mode: MODE.grade, grade: GRADES.milk, frame: FRAMES.phone },
-  { id: 'profile', name: '프로필 카드', accent: 0xe2502e, mode: MODE.grade, grade: GRADES.soft, frame: FRAMES.profile },
-  { id: 'jelly', name: '젤리 팝', accent: 0xff6fd0, mode: MODE.grade, grade: GRADES.pastel, frame: FRAMES.jelly },
+  ...frameFilters(),
 ];
 
 export const FIRST_FRAME = FILTERS.findIndex((f) => f.frame);
@@ -127,6 +136,14 @@ uniform float uOutline;  // white sticker outline around the person
 uniform vec4 uRect;      // crop window on screen: x, y (top-left), w, h, 0..1 (w = 0: no crop)
 uniform vec2 uCropC;     // crop center in camera coords (0..1, top-left)
 uniform vec2 uCropS;     // crop span in camera coords
+// panels: extra views of the camera (face crops, duplicate cut-outs), drawn between the back layer and the person
+uniform int uPanels;
+uniform vec4 uPRect[8];  // destination on screen: x, y (top-left), w, h, 0..1
+uniform vec4 uPSrc[8];   // source region of the full view: x, y (top-left), w, h, 0..1
+uniform vec4 uPOpt[8];   // tone, cut-out, alpha, flags (1 = only inside holes of the back layer, 2 = sticker outline)
+uniform vec3 uOutCol;    // sticker outline color
+uniform float uOutW;     // outline width in px
+uniform float uOutPaper; // paper texture on the outline
 varying vec2 vUv;
 vec2 gRes; // pixel size of the screen
 
@@ -199,12 +216,44 @@ vec3 fMono(vec2 uv, vec3 c) {
   return vec3(v);
 }
 
+// black & white TV: contrasty gray, scanlines, moving noise, rolling band
+vec3 fTV(vec2 uv, vec3 c) {
+  float l = smoothstep(0.04, 0.92, luma(c));
+  float y = uv.y * gRes.y;
+  l *= 0.82 + 0.18 * step(1.0, mod(y, 3.0));
+  float t = floor(uTime * 24.0);
+  l += (hash(floor(uv * gRes * 0.5) + t * 3.7) - 0.5) * 0.16;
+  l += 0.05 * smoothstep(0.0, 0.04, abs(fract(uv.y * 0.6 - uTime * 0.12) - 0.5) - 0.46);
+  vec2 d = uv - 0.5;
+  l *= 1.0 - dot(d, d) * 0.7;
+  return vec3(l);
+}
+vec3 paperCol(vec2 uv) {
+  vec2 px = uv * gRes;
+  float fib = hash(floor(px * vec2(0.5, 0.12))) * 0.5 + hash(floor(px * 0.7)) * 0.5;
+  return uOutCol * (0.9 + 0.12 * fib) + (hash(floor(px / 3.0)) - 0.5) * 0.03;
+}
+vec3 duo(vec3 c, vec3 dark, vec3 light) {
+  return mix(dark, light, smoothstep(0.05, 0.95, luma(c)));
+}
+vec3 panelTone(int tone, vec2 uv, vec3 c);
 vec3 filtered(vec2 uv, vec3 c) {
   vec3 o = c;
   if (uFilter == 1) o = grade(uv, c);
   else if (uFilter == 2) o = fPoster(uv, c);
   else if (uFilter == 3) o = fMono(uv, c);
+  else if (uFilter == 4) o = fTV(uv, c);
+  else if (uFilter == 5) { float l = smoothstep(0.03, 0.95, luma(c)); o = vec3(l * 0.97, l * 0.99, l * 1.03); }
   return clamp(mix(c, o, uIntensity), 0.0, 1.0);
+}
+
+vec3 panelTone(int tone, vec2 uv, vec3 c) {
+  if (tone == 1) return fMono(uv, c);
+  if (tone == 2) return duo(c, vec3(0.93, 0.42, 0.62), vec3(1.0, 0.86, 0.92));
+  if (tone == 3) return duo(c, vec3(0.08, 0.14, 0.75), vec3(0.75, 0.85, 1.0));
+  if (tone == 4) return c;
+  if (tone == 5) return duo(c, vec3(0.35, 0.05, 0.12), vec3(0.98, 0.6, 0.75));
+  return filtered(uv, c);
 }
 
 void main() {
@@ -226,16 +275,47 @@ void main() {
   if (uHasFrame > 0.5) {
     vec4 back = texture2D(uBack, uv);
     col = mix(col, back.rgb, back.a);
+    vec2 sp = vec2(uv.x, 1.0 - uv.y);
+    for (int i = 0; i < 8; i++) {
+      if (i >= uPanels) break;
+      vec4 r = uPRect[i];
+      vec2 l = (sp - r.xy) / r.zw;
+      if (l.x < 0.0 || l.x > 1.0 || l.y < 0.0 || l.y > 1.0) continue;
+      vec2 src = uPSrc[i].xy + l * uPSrc[i].zw;
+      vec2 pc = camFull(vec2(src.x, 1.0 - src.y));
+      float a = uPOpt[i].z;
+      if (uPOpt[i].y > 0.5) a *= uHasMask > 0.5 ? smoothstep(0.35, 0.65, personAt(pc)) : 0.0;
+      if (pc.x < 0.0 || pc.x > 1.0 || pc.y < 0.0 || pc.y > 1.0) a = 0.0;
+      float flags = uPOpt[i].w;
+      if (mod(flags, 2.0) > 0.5) a *= 1.0 - back.a;
+      if (flags > 1.5 && uHasMask > 0.5) {
+        vec2 px = 6.0 * uPSrc[i].zw / r.zw / uVidRes;
+        float ring = 0.0;
+        for (int k = 0; k < 8; k++) {
+          float an = float(k) * 0.7854;
+          ring = max(ring, personAt(pc + vec2(cos(an), sin(an)) * px));
+        }
+        col = mix(col, uOutCol, smoothstep(0.35, 0.65, ring) * (1.0 - a) * uPOpt[i].z);
+      }
+      col = mix(col, panelTone(int(uPOpt[i].x + 0.5), src, camColor(pc)), a);
+    }
     if (uPop > 0.5 && uHasMask > 0.5) {
       float m = smoothstep(0.35, 0.65, personAt(cam));
       if (uOutline > 0.5) {
-        vec2 px = 7.0 / uVidRes;
+        // outline width is in screen px; convert to camera units
+        float ca = uRes.x / uRes.y;
+        float va = uVidRes.x / max(uVidRes.y, 1.0);
+        vec2 sc = ca > va ? vec2(1.0, va / ca) : vec2(ca / va, 1.0);
+        vec2 px = uOutW * sc / uRes;
         float ring = 0.0;
         for (int i = 0; i < 12; i++) {
           float a = float(i) * 0.5236;
-          ring = max(ring, personAt(cam + vec2(cos(a), sin(a)) * px));
+          vec2 dir = vec2(cos(a), sin(a));
+          ring = max(ring, personAt(cam + dir * px));
+          ring = max(ring, personAt(cam + dir * px * 0.5));
         }
-        col = mix(col, vec3(1.0), smoothstep(0.35, 0.65, ring) * (1.0 - m));
+        vec3 oc = uOutPaper > 0.5 ? paperCol(uv) : uOutCol;
+        col = mix(col, oc, smoothstep(0.35, 0.65, ring) * (1.0 - m));
       }
       col = mix(col, filtered(uv, camColor(cam)), m);
     }

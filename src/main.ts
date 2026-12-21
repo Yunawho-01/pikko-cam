@@ -3,9 +3,10 @@ import { registerSW } from 'virtual:pwa-register';
 import { Camera } from './camera';
 import { Stage } from './stage';
 import { Pikko, type PikkoMood } from './pikko';
-import { HandTracker, PersonTracker } from './hands';
+import { HandTracker, PersonTracker, FaceTracker } from './hands';
 import { HandViz } from './handviz';
-import { buildPerson } from './frames';
+import { buildPerson, applyFaceMesh, defaultPerson, type Person, type Nail } from './frames';
+import { nailText } from './looks';
 import { GestureEngine, type Gesture } from './gestures';
 import { FILTERS, FILTER_INDEX, FIRST_FRAME } from './filters';
 import { captureFrame, download, fileName, share } from './capture';
@@ -26,12 +27,16 @@ const handsBtn = $<HTMLButtonElement>('btn-hands');
 const loading = $('loading');
 const loadingText = $('loading-text');
 const startBtn = $<HTMLButtonElement>('btn-start');
+const textBtn = $<HTMLButtonElement>('btn-text');
+const textEdit = $('text-edit');
+const textInput = $<HTMLInputElement>('text-input');
 
 const camera = new Camera(video);
 const stage = new Stage(stageCanvas, video);
 const pikko = new Pikko($<HTMLCanvasElement>('pikko'));
 const tracker = new HandTracker();
 const people = new PersonTracker();
+const faces = new FaceTracker();
 const handViz = new HandViz($<HTMLCanvasElement>('handviz'));
 const engine = new GestureEngine();
 
@@ -56,7 +61,10 @@ function setFilter(i: number, announce = false) {
   const f = FILTERS[current];
   stage.apply(f);
   stage.intensity = intensities[current];
-  if (f.frame) void people.load().catch((e: unknown) => console.error(e));
+  if (f.frame && needsBody()) void people.load().catch((e: unknown) => console.error(e));
+  if (f.frame?.face) void faces.load().catch((e: unknown) => console.error(e));
+  textBtn.classList.toggle('hidden', !f.frame?.wantsText);
+  if (f.frame?.wantsText && !nailText.value) toast('✏️ 버튼을 눌러 손톱에 넣을 글자를 정해 보세요', 2400);
   pikko.setAccent(FILTERS[current].accent);
   const chips = filtersEl.querySelectorAll('.chip');
   chips.forEach((el, j) => el.classList.toggle('active', j === current));
@@ -78,6 +86,21 @@ FILTERS.forEach((f, i) => {
   filtersEl.appendChild(b);
 });
 setFilter(0);
+
+// ---------- your own letters (nail lettering frame) ----------
+textInput.value = nailText.value = localStorage.getItem('pikko-nail-text') ?? '';
+textBtn.addEventListener('click', () => {
+  textEdit.classList.remove('hidden');
+  textInput.focus();
+  textInput.select();
+});
+function saveText() {
+  nailText.value = textInput.value.trim().slice(0, 10);
+  localStorage.setItem('pikko-nail-text', nailText.value);
+  textEdit.classList.add('hidden');
+}
+textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveText(); });
+$('btn-text-ok').addEventListener('click', saveText);
 
 // ---------- capture ----------
 async function shoot() {
@@ -198,47 +221,117 @@ const zzz = $('zzz');
 pikko.onSleepChange = (asleep) => zzz.classList.toggle('show', asleep);
 
 // ---------- person tracking for frame filters ----------
-function updatePerson() {
-  const r = people.detect(video, performance.now());
-  if (r === undefined) return;
-  if (!r) {
-    stage.setPerson(null, null, 0, 0, null);
-    return;
-  }
+/** the body model is needed for shoulders/feet and for the person mask (cut-outs, outlines) */
+function needsBody() {
+  const fr = FILTERS[current].frame;
+  return !!fr && (fr.body !== false || !!fr.popOut);
+}
+let bodyP: Person | null = null;
+let faceLm: { x: number; y: number }[] | null = null;
+let faceAt = 0;
+let shown: Person | null = null;
+
+/** eases the new person toward the shown one, so props don't jitter */
+function smooth(next: Person): Person {
+  if (!shown || !shown.present || !next.present) return (shown = next);
+  const k = Math.min(1, Math.max(0.35, Math.hypot(next.face.x - shown.face.x, next.face.y - shown.face.y) / (next.r * 0.6)));
+  const mix = (a: unknown, b: unknown): unknown => {
+    if (b && typeof b === 'object' && 'x' in b && a && typeof a === 'object' && 'x' in a) {
+      const o = { ...(b as Record<string, number>) };
+      for (const key of Object.keys(o)) if (typeof o[key] === 'number') o[key] = (a as Record<string, number>)[key] + (o[key] - (a as Record<string, number>)[key]) * k;
+      return o;
+    }
+    if (typeof b === 'number' && typeof a === 'number') return a + (b - a) * k;
+    return b;
+  };
+  const out = { ...next } as Record<string, unknown>;
+  for (const key of Object.keys(out)) out[key] = mix((shown as unknown as Record<string, unknown>)[key], out[key]);
+  return (shown = out as unknown as Person);
+}
+
+function publishPerson(now: number) {
   const W = window.innerWidth;
   const H = window.innerHeight;
-  const p = buildPerson(r.landmarks, (x, y) => stage.camToScreen(x, y), W, H);
-  const lm = r.landmarks;
-  const focus = { x: (lm[7].x + lm[8].x) / 2, y: (lm[2].y + lm[5].y + lm[9].y + lm[10].y) / 4, w: Math.max(0.05, Math.abs(lm[7].x - lm[8].x) * 1.2) };
-  stage.setPerson(p, r.mask, r.maskW, r.maskH, focus);
+  let p = bodyP;
+  if (faceLm && now - faceAt < 400) p = applyFaceMesh(p ?? defaultPerson(W, H), faceLm, (x, y) => stage.camToScreen(x, y));
+  stage.person = p ? smooth(p) : defaultPerson(W, H);
+  if (!p) shown = null;
+}
+
+function updateBody(now: number) {
+  const r = people.detect(video, now);
+  if (r === undefined) return;
+  if (!r) {
+    bodyP = null;
+    stage.setPerson(null, null, 0, 0, null);
+  } else {
+    bodyP = buildPerson(r.landmarks, (x, y) => stage.camToScreen(x, y), window.innerWidth, window.innerHeight);
+    const lm = r.landmarks;
+    const focus = { x: (lm[7].x + lm[8].x) / 2, y: (lm[2].y + lm[5].y + lm[9].y + lm[10].y) / 4, w: Math.max(0.05, Math.abs(lm[7].x - lm[8].x) * 1.2) };
+    stage.setPerson(bodyP, r.mask, r.maskW, r.maskH, focus);
+  }
+  publishPerson(now);
+}
+
+function updateFace(now: number) {
+  const r = faces.detect(video, now);
+  if (r === undefined) return;
+  faceLm = r;
+  faceAt = now;
+  publishPerson(now);
+}
+
+const TIPS = [4, 8, 12, 16, 20];
+function nailsOf(hands: { landmarks: { x: number; y: number }[] }[]): Nail[] {
+  const out: Nail[] = [];
+  for (const h of hands) {
+    for (const t of TIPS) {
+      const tip = stage.camToScreen(h.landmarks[t].x, h.landmarks[t].y);
+      const dip = stage.camToScreen(h.landmarks[t - 1].x, h.landmarks[t - 1].y);
+      const len = Math.hypot(tip.x - dip.x, tip.y - dip.y);
+      out.push({ x: tip.x + (dip.x - tip.x) * 0.38, y: tip.y + (dip.y - tip.y) * 0.38, a: Math.atan2(tip.y - dip.y, tip.x - dip.x), s: len * (t === 4 ? 1.05 : 0.95) });
+    }
+  }
+  return out;
 }
 
 // ---------- main loop ----------
 let last = performance.now();
 let tick = 0;
 let devHand = false; // dev hook: keep a fake hand on screen
+let devNails: Nail[] | null = null;
 function loop(nowMs: number) {
   const dt = Math.min(0.05, (nowMs - last) / 1000);
   last = nowMs;
 
-  // hands and person share the frame budget: with a frame filter on, they take turns
+  // one tracker per animation frame, taking turns, so a frame never waits on two models
   tick++;
-  const personTurn = stage.hasFrame && tick % 2 === 1;
-  if (personTurn) updatePerson();
-  else if (handsOn && tracker.ready) {
+  const fr = FILTERS[current].frame;
+  const turns: ('hand' | 'body' | 'face')[] = [];
+  if ((handsOn || fr?.hands) && tracker.ready) turns.push('hand');
+  if (fr && needsBody()) turns.push('body');
+  if (fr?.face) turns.push('face');
+  if (fr?.hands && tracker.ready) turns.push('hand'); // nail letters follow fingers closely
+  const turn = turns.length ? turns[tick % turns.length] : null;
+  if (turn === 'body') updateBody(nowMs);
+  else if (turn === 'face') updateFace(nowMs);
+  else if (turn === 'hand') {
     const hands = tracker.detect(video, nowMs);
     if (hands) {
-      const u = engine.update(hands, nowMs);
-      if (!devHand) handViz.set(hands[0]?.landmarks ?? null, (x, y) => stage.camToScreen(x, y));
-      u.events.forEach((e) => onGesture(e.gesture, e.at));
-      pikko.track(u.hand ? stage.videoToScreen(u.hand.x, u.hand.y) : null);
-      if (u.pinch !== null) {
-        intensities[current] = u.pinch;
-        stage.intensity = u.pinch;
-        intensityFill.style.height = `${Math.round(u.pinch * 100)}%`;
-        intensityEl.classList.add('show');
-      } else {
-        intensityEl.classList.remove('show');
+      stage.nails = devNails ?? (fr?.hands ? nailsOf(hands) : []);
+      if (handsOn) {
+        const u = engine.update(hands, nowMs);
+        if (!devHand) handViz.set(hands[0]?.landmarks ?? null, (x, y) => stage.camToScreen(x, y));
+        u.events.forEach((e) => onGesture(e.gesture, e.at));
+        pikko.track(u.hand ? stage.videoToScreen(u.hand.x, u.hand.y) : null);
+        if (u.pinch !== null) {
+          intensities[current] = u.pinch;
+          stage.intensity = u.pinch;
+          intensityFill.style.height = `${Math.round(u.pinch * 100)}%`;
+          intensityEl.classList.add('show');
+        } else {
+          intensityEl.classList.remove('show');
+        }
       }
     }
   }
@@ -289,6 +382,7 @@ void boot();
 if (import.meta.env.DEV) {
   (window as unknown as Record<string, unknown>).__pikko = {
     gesture: (g: Gesture) => onGesture(g, { x: 0.5, y: 0.55 }),
+    nails: (n: Nail[], text: string) => { devNails = n; stage.nails = n; nailText.value = text; },
     hand: (lm: { x: number; y: number; z: number; visibility: number }[]) => { devHand = true; handViz.set(lm, (x, y) => stage.camToScreen(x, y)); },
   };
 }

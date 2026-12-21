@@ -26,7 +26,7 @@ export class HandTracker {
       HandLandmarker.createFromOptions(fs, {
         baseOptions: { modelAssetPath: `${import.meta.env.BASE_URL}models/hand_landmarker.task`, delegate },
         runningMode: 'VIDEO',
-        numHands: 1,
+        numHands: 2,
         minHandDetectionConfidence: 0.35,
         minHandPresenceConfidence: 0.35,
         minTrackingConfidence: 0.3,
@@ -105,5 +105,36 @@ export class PersonTracker {
     }
     m?.close();
     return out;
+  }
+}
+
+/** 478-point face mesh, for props that sit exactly on the eyes, lips, cheeks and ears. */
+export class FaceTracker {
+  private landmarker: import('@mediapipe/tasks-vision').FaceLandmarker | null = null;
+  private loading: Promise<void> | null = null;
+  private lastVideoTime = -1;
+
+  load() {
+    this.loading ??= (async () => {
+      const { FaceLandmarker } = await import('@mediapipe/tasks-vision');
+      const fs = await fileset();
+      this.landmarker = await withFallback((delegate) =>
+        FaceLandmarker.createFromOptions(fs, {
+          baseOptions: { modelAssetPath: `${import.meta.env.BASE_URL}models/face_landmarker.task`, delegate },
+          runningMode: 'VIDEO',
+          numFaces: 1,
+          minFaceDetectionConfidence: 0.4,
+          minTrackingConfidence: 0.4,
+        }),
+      );
+    })();
+    return this.loading;
+  }
+
+  /** undefined = nothing new this frame, null = no face. */
+  detect(video: HTMLVideoElement, now: number): NormalizedLandmark[] | null | undefined {
+    if (!this.landmarker || video.readyState < 2 || video.currentTime === this.lastVideoTime) return undefined;
+    this.lastVideoTime = video.currentTime;
+    return this.landmarker.detectForVideo(video, now).faceLandmarks[0] ?? null;
   }
 }

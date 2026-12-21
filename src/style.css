@@ -129,3 +129,6 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 
 .chip-sep { flex: 0 0 auto; align-self: center; padding: 0 2px 0 6px; font-size: 12px; color: var(--lime); text-shadow: 0 0 8px rgba(198, 255, 61, .7); white-space: nowrap; }
+
+.edit-title { font-family: var(--bold); font-weight: 400; margin: 4px 0 12px; text-align: center; color: var(--lime); }
+#text-input { width: 100%; box-sizing: border-box; font-size: 22px; text-align: center; padding: 12px; border-radius: 14px; border: 2px solid #ffffff55; background: #ffffff14; color: #fff; outline: none; letter-spacing: 4px; }
