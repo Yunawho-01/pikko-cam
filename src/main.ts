@@ -3,9 +3,9 @@ import { registerSW } from 'virtual:pwa-register';
 import { Camera } from './camera';
 import { Stage } from './stage';
 import { Pikko, type PikkoMood } from './pikko';
-import { HandTracker } from './hands';
+import { HandTracker, PoseTracker } from './hands';
 import { GestureEngine, type Gesture } from './gestures';
-import { FILTERS, FILTER_INDEX } from './filters';
+import { FILTERS, FILTER_INDEX, FIRST_FRAME } from './filters';
 import { captureFrame, download, fileName, share } from './capture';
 
 registerSW({ immediate: true });
@@ -18,7 +18,6 @@ const intensityEl = $('intensity');
 const intensityFill = intensityEl.querySelector<HTMLElement>('.fill')!;
 const countdownEl = $('countdown');
 const flashEl = $('flash');
-const dateEl = $('datestamp');
 const filtersEl = $('filters');
 const galleryBtn = $<HTMLButtonElement>('btn-gallery');
 const handsBtn = $<HTMLButtonElement>('btn-hands');
@@ -30,6 +29,7 @@ const camera = new Camera(video);
 const stage = new Stage(stageCanvas, video);
 const pikko = new Pikko($<HTMLCanvasElement>('pikko'));
 const tracker = new HandTracker();
+const pose = new PoseTracker();
 const engine = new GestureEngine();
 
 let current = 0;
@@ -48,26 +48,26 @@ function toast(msg: string, ms = 1400) {
   toastTimer = window.setTimeout(() => toastEl.classList.remove('show'), ms);
 }
 
-function updateDateStamp() {
-  const n = new Date();
-  const pad = (x: number) => String(x).padStart(2, '0');
-  dateEl.textContent = `'03 ${pad(n.getMonth() + 1)} ${pad(n.getDate())}  ${pad(n.getHours())}:${pad(n.getMinutes())}`;
-}
-
 function setFilter(i: number, announce = false) {
   current = (i + FILTERS.length) % FILTERS.length;
-  stage.filter = current;
+  const f = FILTERS[current];
+  stage.apply(f);
   stage.intensity = intensities[current];
+  if (f.frame?.pose) void pose.load().catch((e) => console.error(e));
   pikko.setAccent(FILTERS[current].accent);
-  filtersEl.querySelectorAll('.chip').forEach((el, j) => el.classList.toggle('active', j === current));
-  filtersEl.children[current]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  const digicam = FILTERS[current].id === 'digicam';
-  dateEl.classList.toggle('hidden', !digicam);
-  if (digicam) updateDateStamp();
+  const chips = filtersEl.querySelectorAll('.chip');
+  chips.forEach((el, j) => el.classList.toggle('active', j === current));
+  chips[current]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
   if (announce) toast(`✦ ${FILTERS[current].name} ✦`);
 }
 
 FILTERS.forEach((f, i) => {
+  if (i === FIRST_FRAME) {
+    const sep = document.createElement('span');
+    sep.className = 'chip-sep';
+    sep.textContent = '✦ 프레임';
+    filtersEl.appendChild(sep);
+  }
   const b = document.createElement('button');
   b.className = 'chip';
   b.textContent = f.name;
@@ -79,7 +79,7 @@ setFilter(0);
 // ---------- capture ----------
 async function shoot() {
   stage.render(performance.now() / 1000, 0);
-  const blob = await captureFrame(stageCanvas, { dateStamp: FILTERS[current].id === 'digicam' });
+  const blob = await captureFrame(stageCanvas);
   flashEl.classList.remove('go');
   void flashEl.offsetWidth;
   flashEl.classList.add('go');
@@ -146,7 +146,7 @@ handsBtn.addEventListener('click', () => {
 
 // ---------- gestures ----------
 const GESTURE_TEXT: Record<Gesture, string> = {
-  victory: '✌️ 반짝반짝!', heart: '🫶 젤리 하트!', palm: '🖐️ 홀로그램 모드', thumb: '👍 3초 뒤 찰칵!',
+  victory: '✌️ 반짝반짝!', heart: '🫶 젤리 하트!', palm: '🖐️ 랜덤 색감!', thumb: '👍 3초 뒤 찰칵!',
   fist: '✊ 원본으로', loveyou: '🤟 숨은 동작 발견!', swipeL: '👋 다음 필터', swipeR: '👋 이전 필터',
 };
 const GESTURE_MOOD: Record<Gesture, PikkoMood> = {
@@ -160,7 +160,12 @@ function onGesture(g: Gesture, raw: { x: number; y: number }) {
   switch (g) {
     case 'victory': stage.effects.glitter(at.x, at.y); break;
     case 'heart': stage.effects.jellyHearts(at.x, at.y); break;
-    case 'palm': setFilter(FILTER_INDEX.holo); break;
+    case 'palm': {
+      let next = current;
+      while (next === current) next = 1 + Math.floor(Math.random() * (FIRST_FRAME - 1));
+      setFilter(next, true);
+      break;
+    }
     case 'thumb': void countdownShoot(); break;
     case 'fist': setFilter(FILTER_INDEX.clear); break;
     case 'swipeL': setFilter(current + 1, true); break;
@@ -174,6 +179,33 @@ function onGesture(g: Gesture, raw: { x: number; y: number }) {
 
 const zzz = $('zzz');
 pikko.onSleepChange = (asleep) => zzz.classList.toggle('show', asleep);
+
+// ---------- body anchors for the game frame ----------
+type P = { x: number; y: number };
+const smooth = (prev: P | null, next: P | null): P | null => {
+  if (!next) return null;
+  if (!prev) return next;
+  return { x: prev.x + (next.x - prev.x) * 0.35, y: prev.y + (next.y - prev.y) * 0.35 };
+};
+function updateAnchors(body: ReturnType<PoseTracker['detect']>) {
+  const W = window.innerWidth;
+  const H = window.innerHeight;
+  const px = (p: P | null) => {
+    if (!p) return null;
+    const s = stage.videoToScreen(p.x, p.y);
+    return { x: s.x * W, y: s.y * H };
+  };
+  const a = stage.anchors;
+  if (!body) {
+    a.head = null;
+    a.feet = null;
+    return;
+  }
+  a.head = smooth(a.head, px(body.head));
+  a.feet = smooth(a.feet, px(body.feet));
+  const width = Math.abs(stage.videoToScreen(body.shoulder, 0).x - stage.videoToScreen(0, 0).x) * W;
+  a.size = a.size ? a.size + (width - a.size) * 0.3 : width;
+}
 
 // ---------- main loop ----------
 let last = performance.now();
@@ -196,6 +228,11 @@ function loop(nowMs: number) {
         intensityEl.classList.remove('show');
       }
     }
+  }
+
+  if (FILTERS[current].frame?.pose) {
+    const body = pose.detect(video, nowMs);
+    if (body !== undefined) updateAnchors(body);
   }
 
   stage.render(nowMs / 1000, dt);
@@ -221,7 +258,6 @@ async function boot() {
   }
   loading.classList.add('hidden');
   requestAnimationFrame(loop);
-  setInterval(updateDateStamp, 30_000);
 
   try {
     await tracker.init();

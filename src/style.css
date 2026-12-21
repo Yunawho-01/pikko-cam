@@ -127,4 +127,4 @@ button { font-family: inherit; cursor: pointer; border: 0; color: inherit; }
 @keyframes bob { 50% { transform: translateY(-10px) scale(1.03, .97); } }
 @keyframes blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(.1); } }
 
-#datestamp { position: absolute; right: 5.4vmin; bottom: calc(190px + var(--safe-bottom)); font-family: 'Galmuri11', monospace; font-size: 4.5vmin; color: #ffb347; text-shadow: 0 0 8px rgba(255, 120, 20, .9); pointer-events: none; }
+.chip-sep { flex: 0 0 auto; align-self: center; padding: 0 2px 0 6px; font-size: 12px; color: var(--lime); text-shadow: 0 0 8px rgba(198, 255, 61, .7); white-space: nowrap; }
