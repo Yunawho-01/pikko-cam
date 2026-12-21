@@ -1,29 +1,8 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#ff3ec8"/><stop offset=".55" stop-color="#7b5cff"/><stop offset="1" stop-color="#3de7ff"/>
-    </linearGradient>
-    <radialGradient id="body" cx=".34" cy=".3" r=".8">
-      <stop offset="0" stop-color="#fff"/><stop offset=".14" stop-color="#ffe0f6"/><stop offset=".38" stop-color="#b8e9ff"/>
-      <stop offset=".62" stop-color="#9c8bff"/><stop offset=".85" stop-color="#4a2fa0"/><stop offset="1" stop-color="#2a1660"/>
-    </radialGradient>
-    <radialGradient id="bulb"><stop offset="0" stop-color="#f4ffd0"/><stop offset=".5" stop-color="#c6ff3d"/><stop offset="1" stop-color="#c6ff3d" stop-opacity="0"/></radialGradient>
-  </defs>
-  <rect width="512" height="512" rx="0" fill="url(#bg)"/>
-  <g fill="#fff" opacity=".85">
-    <path d="M92 110 l8 26 26 8 -26 8 -8 26 -8 -26 -26 -8 26 -8z"/>
-    <path d="M420 372 l6 18 18 6 -18 6 -6 18 -6 -18 -18 -6 18 -6z"/>
-    <path d="M410 120 l4 12 12 4 -12 4 -4 12 -4 -12 -12 -4 12 -4z"/>
+  <rect width="512" height="512" fill="#0e0e10"/>
+  <g fill="none" stroke="#f5f5f4" stroke-width="20" stroke-linecap="round">
+    <path d="M116 176V116h60"/><path d="M336 116h60v60"/><path d="M396 336v60h-60"/><path d="M176 396h-60v-60"/>
   </g>
-  <rect x="251" y="104" width="10" height="66" rx="5" fill="#e6ebf7"/>
-  <circle cx="256" cy="100" r="44" fill="url(#bulb)"/>
-  <circle cx="256" cy="100" r="20" fill="#c6ff3d"/>
-  <circle cx="256" cy="296" r="136" fill="url(#body)"/>
-  <ellipse cx="208" cy="230" rx="38" ry="22" fill="#fff" opacity=".55" transform="rotate(-30 208 230)"/>
-  <rect x="200" y="262" width="26" height="48" rx="13" fill="#120a2a"/>
-  <rect x="286" y="262" width="26" height="48" rx="13" fill="#120a2a"/>
-  <circle cx="210" cy="274" r="6" fill="#fff"/><circle cx="296" cy="274" r="6" fill="#fff"/>
-  <ellipse cx="176" cy="330" rx="20" ry="12" fill="#ff4fb8" opacity=".75"/>
-  <ellipse cx="336" cy="330" rx="20" ry="12" fill="#ff4fb8" opacity=".75"/>
-  <path d="M236 332 q20 20 40 0" stroke="#120a2a" stroke-width="7" fill="none" stroke-linecap="round"/>
+  <text x="250" y="292" text-anchor="middle" font-family="Pretendard Variable, Pretendard, -apple-system, system-ui, sans-serif" font-size="104" font-weight="800" letter-spacing="-4" fill="#f5f5f4">pikko</text>
+  <circle cx="364" cy="160" r="16" fill="#ff4fa3"/>
 </svg>

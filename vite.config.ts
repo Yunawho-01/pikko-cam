@@ -11,14 +11,14 @@ export default defineConfig({
       manifest: {
         name: '삐코캠 Pikko Cam',
         short_name: '삐코캠',
-        description: '손동작으로 필터를 바꾸는 Y2K 카메라',
+        description: '손동작으로 필터를 바꾸는 셀카 카메라',
         lang: 'ko',
         start_url: '.',
         scope: '.',
         display: 'standalone',
         orientation: 'any',
-        background_color: '#120a2a',
-        theme_color: '#ff3ec8',
+        background_color: '#0e0e10',
+        theme_color: '#0e0e10',
         icons: [
           { src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' },
           { src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' },

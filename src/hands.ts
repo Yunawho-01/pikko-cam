@@ -184,7 +184,8 @@ export class SegTracker {
     for (let i = 0; i < n; i++) {
       // follow big changes fast, damp small flicker
       const d = src[i] - prev[i];
-      const k = Math.abs(d) > 0.5 ? 0.85 : 0.45;
+      const ad = Math.abs(d);
+      const k = ad > 0.6 ? 0.8 : ad > 0.3 ? 0.45 : 0.22;
       const v = prev[i] + d * k;
       prev[i] = v;
       this.buf[i] = v * 255;

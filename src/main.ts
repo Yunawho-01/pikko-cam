@@ -19,6 +19,8 @@ const stageCanvas = $<HTMLCanvasElement>('stage');
 const toastEl = $('gesture-toast');
 const intensityEl = $('intensity');
 const intensityFill = intensityEl.querySelector<HTMLElement>('.fill')!;
+const intensityVal = intensityEl.querySelector<HTMLElement>('.val')!;
+const tabs = [...document.querySelectorAll<HTMLButtonElement>('.tab')];
 const countdownEl = $('countdown');
 const flashEl = $('flash');
 const filtersEl = $('filters');
@@ -69,24 +71,38 @@ function setFilter(i: number, announce = false) {
   textBtn.classList.toggle('hidden', !f.frame?.wantsText);
   if (f.frame?.wantsText && !nailText.value) toast('✏️ 버튼을 눌러 손톱에 넣을 글자를 정해 보세요', 2400);
   pikko.setAccent(FILTERS[current].accent);
-  const chips = filtersEl.querySelectorAll('.chip');
-  chips.forEach((el, j) => el.classList.toggle('active', j === current));
+  showGroup(current >= FIRST_FRAME ? 'frame' : 'color');
+  chips.forEach((el, j) => {
+    el.classList.toggle('active', j === current);
+    el.setAttribute('aria-pressed', String(j === current));
+  });
   chips[current]?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
-  if (announce) toast(`✦ ${FILTERS[current].name} ✦`);
+  if (announce) toast(f.name);
 }
 
-FILTERS.forEach((f, i) => {
-  if (i === FIRST_FRAME) {
-    const sep = document.createElement('span');
-    sep.className = 'chip-sep';
-    sep.textContent = '✦ 프레임';
-    filtersEl.appendChild(sep);
-  }
+type Group = 'color' | 'frame';
+let group: Group | null = null;
+function showGroup(g: Group) {
+  if (g === group) return;
+  group = g;
+  tabs.forEach((t) => t.setAttribute('aria-selected', String(t.dataset.group === g)));
+  chips.forEach((el, j) => el.classList.toggle('hidden', (j >= FIRST_FRAME) !== (g === 'frame')));
+  filtersEl.scrollLeft = 0;
+}
+tabs.forEach((t) => t.addEventListener('click', () => {
+  const g = t.dataset.group as Group;
+  showGroup(g);
+  // jump into the tab's list only if the current look lives in the other one
+  if ((current >= FIRST_FRAME) !== (g === 'frame')) setFilter(g === 'frame' ? FIRST_FRAME : 0);
+}));
+
+const chips = FILTERS.map((f, i) => {
   const b = document.createElement('button');
   b.className = 'chip';
   b.textContent = f.name;
   b.addEventListener('click', () => setFilter(i));
   filtersEl.appendChild(b);
+  return b;
 });
 setFilter(0);
 
@@ -105,6 +121,14 @@ function saveText() {
 textInput.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveText(); });
 $('btn-text-ok').addEventListener('click', saveText);
 
+// the shutter is Pikko's face: it blinks when a photo is taken
+const shutterBtn = $<HTMLButtonElement>('btn-shutter');
+function blink() {
+  shutterBtn.classList.remove('blink');
+  void shutterBtn.offsetWidth;
+  shutterBtn.classList.add('blink');
+}
+
 // ---------- capture ----------
 async function shoot() {
   stage.render(performance.now() / 1000, 0);
@@ -113,6 +137,7 @@ async function shoot() {
   void flashEl.offsetWidth;
   flashEl.classList.add('go');
   pikko.react('shutter');
+  blink();
   lastShot = blob;
   if (lastShotUrl) URL.revokeObjectURL(lastShotUrl);
   lastShotUrl = URL.createObjectURL(blob);
@@ -134,7 +159,7 @@ async function countdownShoot() {
   counting = false;
 }
 
-$('btn-shutter').addEventListener('click', () => void shoot());
+shutterBtn.addEventListener('click', () => void shoot());
 
 const preview = $('preview');
 galleryBtn.addEventListener('click', () => {
@@ -145,7 +170,7 @@ galleryBtn.addEventListener('click', () => {
 $('btn-close').addEventListener('click', () => preview.classList.add('hidden'));
 $('btn-save').addEventListener('click', () => {
   if (lastShot) download(lastShot, fileName());
-  toast('저장했어요!');
+  toast('저장했어요');
 });
 const shareBtn = $<HTMLButtonElement>('btn-share');
 if (!('share' in navigator)) shareBtn.classList.add('hidden');
@@ -169,14 +194,15 @@ $('btn-flip').addEventListener('click', async () => {
 handsBtn.addEventListener('click', () => {
   handsOn = !handsOn;
   handsBtn.classList.toggle('on', handsOn);
-  toast(handsOn ? '손동작 인식 ON' : '손동작 인식 OFF');
+  handsBtn.setAttribute('aria-pressed', String(handsOn));
+  toast(handsOn ? '손동작 인식 켬' : '손동작 인식 끔');
   if (!handsOn) { intensityEl.classList.remove('show'); pikko.track(null); handViz.set(null, (x, y) => ({ x, y })); }
 });
 
 // ---------- gestures ----------
 const GESTURE_TEXT: Record<Gesture, string> = {
-  victory: '✌️ 반짝반짝!', heart: '🫶 젤리 하트!', palm: '🖐️ 랜덤!', thumb: '👍 3초 뒤 찰칵!',
-  fist: '✊ 원본으로', loveyou: '🤟 숨은 동작 발견!', swipeL: '👉 다음 필터', swipeR: '👈 이전 필터',
+  victory: '반짝이', heart: '젤리 하트', palm: '랜덤 필터', thumb: '3초 뒤 촬영',
+  fist: '원본', loveyou: '숨은 동작 찾음', swipeL: '다음 필터', swipeR: '이전 필터',
 };
 const GESTURE_MOOD: Record<Gesture, PikkoMood> = {
   victory: 'victory', heart: 'heart', palm: 'palm', thumb: 'thumb', fist: 'fist', loveyou: 'wow', swipeL: 'swipeL', swipeR: 'swipeR',
@@ -288,13 +314,17 @@ function sampleColors(now: number) {
   if (!faceLm || now - lastSample < 800 || video.readyState < 2) return;
   lastSample = now;
   sampleCtx.drawImage(video, 0, 0, 48, 48);
+  const img = sampleCtx.getImageData(0, 0, 48, 48).data;
   const at = (x: number, y: number) => {
-    const d = sampleCtx.getImageData(Math.max(0, Math.min(47, Math.round(x * 47))), Math.max(0, Math.min(47, Math.round(y * 47))), 1, 1).data;
-    return `rgb(${d[0]},${d[1]},${d[2]})`;
+    const cx = Math.max(1, Math.min(46, Math.round(x * 47))), cy = Math.max(1, Math.min(46, Math.round(y * 47)));
+    let r = 0, g = 0, b = 0;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { const i = ((cy + dy) * 48 + cx + dx) * 4; r += img[i]; g += img[i + 1]; b += img[i + 2]; }
+    return `rgb(${Math.round(r / 9)},${Math.round(g / 9)},${Math.round(b / 9)})`;
   };
   const f = faceLm;
   const h = f[152].y - f[10].y;
-  personColors.hair = at(f[10].x, f[10].y - h * 0.12);
+  personColors.hat = at(f[10].x, f[10].y - h * 0.2);
+  personColors.hair = at(f[234].x - (f[454].x - f[234].x) * 0.06, f[234].y + h * 0.12);
   personColors.skin = at((f[50].x + f[280].x) / 2, (f[50].y + f[280].y) / 2);
   personColors.top = at(f[152].x, Math.min(0.98, f[152].y + h * 0.6));
   personColors.bottom = at(f[152].x, Math.min(0.99, f[152].y + h * 1.8));
@@ -358,6 +388,7 @@ function loop(nowMs: number) {
           intensities[current] = u.pinch;
           stage.intensity = u.pinch;
           intensityFill.style.height = `${Math.round(u.pinch * 100)}%`;
+          intensityVal.textContent = String(Math.round(u.pinch * 100));
           intensityEl.classList.add('show');
         } else {
           intensityEl.classList.remove('show');
@@ -393,12 +424,13 @@ async function boot() {
 
   try {
     await tracker.init();
-    toast('✋ 손을 보여주면 삐코가 따라 해요!', 2600);
+    toast('손을 보여주면 삐코가 따라 해요', 2600);
   } catch (err) {
     console.error(err);
     toast('손동작 인식을 불러오지 못했어요', 2600);
     handsOn = false;
     handsBtn.classList.remove('on');
+    handsBtn.setAttribute('aria-pressed', 'false');
   }
 }
 

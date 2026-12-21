@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no" />
-    <meta name="theme-color" content="#ff3ec8" />
+    <meta name="theme-color" content="#0e0e10" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,37 +19,44 @@
       <canvas id="handviz"></canvas>
 
       <header class="topbar">
-        <div class="logo">PIKKO<span>CAM</span></div>
+        <div class="logo" role="img" aria-label="삐코캠">pikko<i></i></div>
         <div class="top-actions">
-          <button id="btn-help" class="jelly small" aria-label="손동작 도움말">?</button>
-          <button id="btn-text" class="jelly small hidden" aria-label="손톱 글자 바꾸기">✏️</button>
-          <button id="btn-flip" class="jelly small" aria-label="카메라 전환">⟲</button>
+          <button id="btn-help" class="icon-btn" aria-label="손동작 도움말"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><path d="M12 17h.01"/></svg></button>
+          <button id="btn-text" class="icon-btn hidden" aria-label="손톱 글자 바꾸기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21.17 6.81a1 1 0 0 0-3.98-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/></svg></button>
+          <button id="btn-flip" class="icon-btn" aria-label="카메라 전환"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 19H4a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h5"/><path d="M13 5h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-5"/><circle cx="12" cy="12" r="3"/><path d="m18 22-3-3 3-3"/><path d="m6 2 3 3-3 3"/></svg></button>
         </div>
       </header>
 
       <div id="pikko-wrap"><canvas id="pikko"></canvas><div id="zzz">Z<sup>z</sup></div></div>
 
       <div id="gesture-toast" class="toast"></div>
-      <div id="intensity"><div class="bar"><div class="fill"></div></div><span>강도</span></div>
+      <div id="intensity"><span class="val">100</span><div class="bar"><div class="fill"></div></div><span>강도</span></div>
       <div id="countdown"></div>
       <div id="flash"></div>
 
       <footer class="bottom">
+        <div class="tabs" role="tablist">
+          <button class="tab" role="tab" data-group="color">색감</button>
+          <button class="tab" role="tab" data-group="frame">프레임</button>
+        </div>
         <div id="filters" class="filters"></div>
         <div class="controls">
           <button id="btn-gallery" class="thumb" aria-label="최근 사진"></button>
-          <button id="btn-shutter" class="shutter" aria-label="촬영"><span></span></button>
-          <button id="btn-hands" class="jelly small on" aria-label="손동작 인식 켜기/끄기">✋</button>
+          <button id="btn-shutter" class="shutter" aria-label="촬영"><span class="face"><i></i><i></i></span></button>
+          <button id="btn-hands" class="icon-btn lg on" aria-label="손동작 인식" aria-pressed="true"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 11V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2"/><path d="M14 10V4a2 2 0 0 0-2-2a2 2 0 0 0-2 2v2"/><path d="M10 10.5V6a2 2 0 0 0-2-2a2 2 0 0 0-2 2v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></svg><i class="live"></i></button>
         </div>
       </footer>
 
       <div id="preview" class="modal hidden">
         <div class="modal-card">
+          <div class="modal-head">
+            <h2>방금 찍은 사진</h2>
+            <button id="btn-close" class="icon-btn plain" aria-label="닫기"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button>
+          </div>
           <img id="preview-img" alt="촬영한 사진" />
           <div class="modal-actions">
-            <button id="btn-save" class="jelly">저장하기</button>
-            <button id="btn-share" class="jelly alt">공유하기</button>
-            <button id="btn-close" class="jelly ghost">닫기</button>
+            <button id="btn-share" class="btn"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></svg>공유</button>
+            <button id="btn-save" class="btn primary"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/></svg>저장</button>
           </div>
         </div>
       </div>
@@ -64,24 +71,26 @@
 
       <div id="help" class="modal hidden">
         <div class="modal-card help">
-          <h2>삐코 손동작 사전</h2>
+          <div class="modal-head"><h2>손동작</h2></div>
+          <p class="sub">카메라에 손을 보여주면 삐코가 알아봐요.</p>
           <ul>
-            <li><b>✌️ 브이</b><span>반짝이 (프레임에선 테마 스티커)</span></li>
-            <li><b>🫶 손가락 하트</b><span>젤리 하트가 둥실</span></li>
-            <li><b>🖐️ 손바닥 펴고 멈추기</b><span>랜덤 필터</span></li>
-            <li><b>👍 엄지 척</b><span>3초 뒤 찰칵</span></li>
-            <li><b>🤏 엄지와 검지만 펴기</b><span>손가락 간격으로 필터 강도 조절</span></li>
-            <li><b>✊ 주먹</b><span>원본으로 되돌리기</span></li>
-            <li><b>👉 검지로 좌우 스와이프</b><span>다음/이전 필터</span></li>
+            <li><b>브이</b><span>반짝이, 프레임에선 테마 스티커</span></li>
+            <li><b>손가락 하트</b><span>젤리 하트</span></li>
+            <li><b>손바닥 펴고 멈추기</b><span>랜덤 필터</span></li>
+            <li><b>엄지 척</b><span>3초 뒤 촬영</span></li>
+            <li><b>엄지와 검지 벌리기</b><span>필터 강도</span></li>
+            <li><b>주먹</b><span>원본으로</span></li>
+            <li><b>검지로 좌우 스와이프</b><span>다음·이전 필터</span></li>
           </ul>
-          <button id="btn-help-close" class="jelly">알겠어!</button>
+          <button id="btn-help-close" class="btn primary wide">확인</button>
         </div>
       </div>
 
       <div id="loading">
         <div class="load-pikko"><div class="antenna"></div><div class="eyes"><i></i><i></i></div></div>
+        <div class="logo lg" role="img" aria-label="삐코캠">pikko<i></i></div>
         <p id="loading-text">삐코가 카메라를 켜는 중…</p>
-        <button id="btn-start" class="jelly hidden">카메라 켜기</button>
+        <button id="btn-start" class="btn primary hidden">카메라 켜기</button>
       </div>
     </div>
     <script type="module" src="/src/main.ts"></script>

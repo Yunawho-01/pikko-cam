@@ -303,3 +303,6 @@ export function gummy(g: Ctx, x: number, y: number, s: number, col: string, rot:
   g.globalAlpha = 0.85; g.fillStyle = '#fff'; g.beginPath(); g.ellipse(-0.1 * s, -0.5 * s, 0.07 * s, 0.04 * s, -0.5, 0, Math.PI * 2); g.fill();
   g.restore();
 }
+
+/** bumps when an image asset finishes loading, so static frames redraw */
+export const assets = { version: 0 };

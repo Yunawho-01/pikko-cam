@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { fragmentShader, vertexShader, gradeUniform, hexRgb, type FilterDef } from './filters';
 import { Effects } from './effects';
-import { type Frame, type Person, type Nail, defaultPerson } from './frames';
+import { type Frame, type Person, type Nail, defaultPerson, assets } from './frames';
 
 const PAPERS = ['#fff4d6', '#ffd6e6', '#d6ecff', '#e2ffd6', '#efe0ff', '#fff0b8', '#ffe0cc', '#ffffff', '#cfe9e4'];
 let lastPaper = '';
@@ -61,6 +61,7 @@ export class Stage {
   /** fingernails from the hand tracker, in screen px */
   nails: Nail[] = [];
   private backDrawn = false;
+  private assetVer = -1;
   private popsShown = false;
   /** Face center and size in camera coords, used to crop the camera into a frame's photo slot. */
   private focus = { x: 0.5, y: 0.4, w: 0.25 };
@@ -266,6 +267,7 @@ export class Stage {
         const H = window.innerHeight;
         const p = { ...this.person, nails: this.nails };
         this.updatePanels(W, H);
+        if (assets.version !== this.assetVer) { this.assetVer = assets.version; this.backDrawn = false; }
         const still = this.frame.static === true;
         if (!still || !this.backDrawn) {
           this.frame.back(this.back.begin(this.layerScale), W, H, time, p);

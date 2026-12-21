@@ -186,6 +186,11 @@ vec3 camBlur(vec2 cam) {
   return a / 16.0;
 }
 float personAt(vec2 cam) { return texture2D(uMask, cam).r; }
+float personSoft(vec2 cam) {
+  vec2 d = vec2(1.6 / 256.0);
+  return (texture2D(uMask, cam).r * 4.0 + texture2D(uMask, cam + vec2(d.x, 0.0)).r + texture2D(uMask, cam - vec2(d.x, 0.0)).r
+    + texture2D(uMask, cam + vec2(0.0, d.y)).r + texture2D(uMask, cam - vec2(0.0, d.y)).r) / 8.0;
+}
 float luma(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 
@@ -345,7 +350,7 @@ void main() {
       col = mix(col, panelTone(int(uPOpt[i].x + 0.5), src, pc), a);
     }
     if (uPop > 0.5 && uHasMask > 0.5) {
-      float m = smoothstep(0.42, 0.62, personAt(cam));
+      float m = smoothstep(0.4, 0.6, personSoft(cam));
       if (uOutline > 0.5) {
         // outline width is in screen px; convert to camera units
         float ca = uRes.x / uRes.y;

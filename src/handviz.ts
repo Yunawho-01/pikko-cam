@@ -69,33 +69,29 @@ export class HandViz {
     g.beginPath();
     PALM.forEach((i, j) => (j ? g.lineTo(s[i].x, s[i].y) : g.moveTo(s[i].x, s[i].y)));
     g.closePath();
-    g.fillStyle = `rgba(198, 255, 61, ${0.12 + this.flash * 0.25})`;
+    g.fillStyle = `rgba(255, 255, 255, ${0.08 + this.flash * 0.16})`;
     g.fill();
     const c = PALM.reduce((a, i) => ({ x: a.x + s[i].x / 5, y: a.y + s[i].y / 5 }), { x: 0, y: 0 });
-    g.strokeStyle = 'rgba(255,255,255,.85)';
+    g.strokeStyle = 'rgba(255,255,255,.56)';
     g.lineWidth = 1.5;
-    g.setLineDash([4, 5]);
-    g.lineDashOffset = -performance.now() / 40;
+    g.setLineDash([4, 6]);
     g.beginPath(); g.arc(c.x, c.y, size * 0.45, 0, Math.PI * 2); g.stroke();
     g.setLineDash([]);
 
     // bones
-    g.shadowColor = '#c6ff3d';
-    g.shadowBlur = 10 + this.flash * 14;
-    g.strokeStyle = '#eaffb8';
+    g.strokeStyle = 'rgba(255,255,255,.88)';
     g.lineWidth = Math.max(2, size * 0.05);
     g.beginPath();
     for (const [a, b] of BONES) { g.moveTo(s[a].x, s[a].y); g.lineTo(s[b].x, s[b].y); }
     g.stroke();
-    g.shadowBlur = 0;
 
     // joints and fingertips
     s.forEach((p, i) => {
       const tip = TIPS.includes(i);
-      g.fillStyle = tip ? '#ff3ec8' : '#ffffff';
+      g.fillStyle = tip ? '#ff4fa3' : '#ffffff';
       g.beginPath(); g.arc(p.x, p.y, tip ? Math.max(4, size * 0.08) : Math.max(2.5, size * 0.045), 0, Math.PI * 2); g.fill();
       if (tip) {
-        g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 1.5;
+        g.strokeStyle = 'rgba(255,255,255,.72)'; g.lineWidth = 1.5;
         g.beginPath(); g.arc(p.x, p.y, Math.max(8, size * 0.15) + this.flash * 8, 0, Math.PI * 2); g.stroke();
       }
     });
