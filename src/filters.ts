@@ -106,6 +106,13 @@ export const FILTERS: FilterDef[] = [
   color('flash', '플래시', 0xd8ffe6),
   color('seaside', '바닷가', 0x5aa0ff),
   color('taiyaki', '붕어빵', 0xe8b57a),
+  { id: 'pk13', name: 'Sun Orchard', accent: 0xeac1ad, mode: 13 },
+  { id: 'pk14', name: 'Blue Hour', accent: 0xb3a9ba, mode: 14 },
+  { id: 'pk15', name: 'Lemon Flash', accent: 0xebe6bb, mode: 15 },
+  { id: 'pk16', name: 'Amber 90', accent: 0xf2cc8e, mode: 16 },
+  { id: 'pk17', name: 'Pearl Blush', accent: 0xead6cd, mode: 17 },
+  { id: 'pk18', name: 'Rose Veil', accent: 0xf1dfdb, mode: 18 },
+  { id: 'pk19', name: 'Night Bloom', accent: 0xedcacc, mode: 19 },
   ...frameFilters(),
 ];
 
@@ -271,7 +278,54 @@ vec3 duo(vec3 c, vec3 dark, vec3 light) {
   return mix(dark, light, smoothstep(0.05, 0.95, luma(c)));
 }
 vec3 panelTone(int tone, vec2 uv, vec2 pc);
+const float pkFX=1.0;
+
+vec3 pkLook(vec2 uv, vec3 c, int k) {
+ float y=dot(c,vec3(.25,.65,.10));
+ float skin=smoothstep(.008,.12,c.r-c.b)*smoothstep(-.025,.06,c.r-c.g)*(1.0-smoothstep(.22,.53,c.r-c.g));
+ float green=smoothstep(.01,.21,c.g-max(c.b,c.r*.88));
+ float t=min(y*5.,4.99999);
+ vec3 a=vec3(0.),b=a,d=a,e=a,f=a,h=a;
+ float sat=1.,soft=0.,glow=0.,vig=0.,grain=0.;
+ if(k==13){a=vec3(0.086275,0.086275,0.015686);b=vec3(0.298039,0.270588,0.098039);d=vec3(0.592157,0.509804,0.192157);e=vec3(0.850980,0.615686,0.403922);f=vec3(0.917647,0.756863,0.678431);h=vec3(0.905882,0.890196,1.000000);sat=1.210000;soft=0.060000;glow=0.080000;vig=0.060000;grain=0.025000;}
+if(k==14){a=vec3(0.082353,0.078431,0.152941);b=vec3(0.196078,0.168627,0.239216);d=vec3(0.360784,0.317647,0.372549);e=vec3(0.556863,0.486275,0.549020);f=vec3(0.701961,0.662745,0.729412);h=vec3(0.843137,0.839216,0.905882);sat=0.730000;soft=0.130000;glow=0.170000;vig=0.140000;grain=0.024000;}
+if(k==15){a=vec3(0.035294,0.035294,0.129412);b=vec3(0.125490,0.113725,0.211765);d=vec3(0.341176,0.325490,0.298039);e=vec3(0.650980,0.619608,0.474510);f=vec3(0.921569,0.901961,0.733333);h=vec3(1.000000,1.000000,0.898039);sat=0.830000;soft=0.120000;glow=0.160000;vig=0.170000;grain=0.028000;}
+if(k==16){a=vec3(0.027451,0.023529,0.011765);b=vec3(0.188235,0.125490,0.047059);d=vec3(0.501961,0.325490,0.129412);e=vec3(0.772549,0.545098,0.282353);f=vec3(0.949020,0.800000,0.556863);h=vec3(1.000000,0.992157,0.949020);sat=1.070000;soft=0.030000;glow=0.055000;vig=0.085000;grain=0.065000;}
+if(k==17){a=vec3(0.070588,0.062745,0.074510);b=vec3(0.207843,0.172549,0.188235);d=vec3(0.470588,0.388235,0.396078);e=vec3(0.709804,0.619608,0.588235);f=vec3(0.917647,0.839216,0.803922);h=vec3(1.000000,0.976471,0.964706);sat=0.790000;soft=0.085000;glow=0.105000;vig=0.085000;grain=0.015000;}
+if(k==18){a=vec3(0.039216,0.031373,0.043137);b=vec3(0.219608,0.196078,0.203922);d=vec3(0.466667,0.427451,0.439216);e=vec3(0.721569,0.666667,0.670588);f=vec3(0.945098,0.874510,0.858824);h=vec3(1.000000,0.996078,0.996078);sat=0.290000;soft=0.220000;glow=0.250000;vig=0.115000;grain=0.019000;}
+if(k==19){a=vec3(0.007843,0.027451,0.027451);b=vec3(0.031373,0.074510,0.070588);d=vec3(0.223529,0.192157,0.196078);e=vec3(0.564706,0.454902,0.462745);f=vec3(0.929412,0.792157,0.800000);h=vec3(1.000000,0.988235,0.964706);sat=0.580000;soft=0.160000;glow=0.210000;vig=0.540000;grain=0.026000;}
+ vec3 base=t<1.?mix(a,b,t):t<2.?mix(b,d,t-1.):t<3.?mix(d,e,t-2.):t<4.?mix(e,f,t-3.):mix(f,h,t-4.);
+ vec3 outc=base+(c-y)*sat;
+ if(k==13){outc+=green*vec3(.045,.053,-.085);outc+=skin*vec3(-.008,-.006,.035); }
+ if(k==14)outc+=skin*vec3(.039,-.008,.026);
+ if(k==15)outc+=skin*vec3(.04,.008,.04);
+ if(k==16)outc+=skin*vec3(-.035,.007,.062);
+ if(k==17)outc+=skin*vec3(.059,-.003,.041);
+ if(k==18)outc+=skin*vec3(.061,-.012,.003);
+ if(k==19)outc+=skin*vec3(.04,.01,.012);
+ if(pkFX>0.) {
+  vec2 p=uv-.5;
+  vec3 halo=vec3(0.);
+  vec2 delta=min(uRes.x,uRes.y)/uRes;
+  for(int i=0;i<12;i++){
+   float z=float(i)*2.39996;
+   float r=(.002+float(i)*.00155);
+   halo+=camRaw(camFull(uv+vec2(cos(z),sin(z))*delta*r));
+  }
+  halo/=12.;
+  outc+=(halo-c)*soft;
+  outc+=glow*max(halo-.4,vec3(0.))*(1.-.65*outc);
+  float rad=dot(p,p);
+  if(k==19)outc*=1.18-.85*smoothstep(.008,.41,rad);
+  outc*=1.-vig*smoothstep(.035,.5,rad);
+  float noise=fract(52.982*fract(dot(floor(uv*uRes),vec2(.06711056,.00583715))))-.5;
+  outc+=grain*noise;
+ }
+ return clamp(outc,0.,1.);
+}
+
 vec3 filtered(vec2 uv, vec3 c) {
+  if(uFilter>=13 && uFilter<=19) return mix(c,pkLook(uv,camRaw(camFull(uv)),uFilter),uIntensity);
   vec3 o = c;
   if (uFilter == 1) o = grade(uv, c);
   else if (uFilter == 2) o = fPoster(uv, c);
